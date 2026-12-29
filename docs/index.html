@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr" data-tema="acik">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPSS Tercih Rehberi</title>
+<meta name="description" content="2020–2026 ÖSYM KPSS merkezi yerleştirme kadroları, taban/tavan puanlar, bölüm analizi, karşılaştırma ve kesişim/fark analizi.">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem('tema');if(t)document.documentElement.dataset.tema=t;}catch(e){}</script>
+</head>
+<body>
+<header class="ust">
+  <div class="kap ust-ic">
+    <a class="logo" href="#/"><span class="logo-k">K</span> KPSS Tercih Rehberi</a>
+    <button class="menu-ac" aria-label="Menü" onclick="document.body.classList.toggle('menu-acik')">☰</button>
+    <nav id="anaNav">
+      <a href="#/" data-route="">Ana Sayfa</a>
+      <a href="#/puan" data-route="puan">Puanıma Göre Kadrolar</a>
+      <a href="#/bolum" data-route="bolum">Bölüm Analizi</a>
+      <a href="#/en-cok" data-route="en-cok">En Çok Atananlar</a>
+      <a href="#/karsilastir" data-route="karsilastir">Karşılaştır</a>
+      <a href="#/kesisim" data-route="kesisim">Kesişim / Fark</a>
+      <a href="#/yerlestirmeler" data-route="yerlestirmeler">Yerleştirmeler</a>
+      <a href="#/nitelik" data-route="nitelik">Nitelik Kodları</a>
+      <button class="tema" title="Koyu / açık tema" onclick="temaDegistir()">◐</button>
+    </nav>
+  </div>
+</header>
+
+<main class="kap" id="app">
+  <div class="yukleniyor-kutu" id="yukleniyor">
+    <div class="yukleniyor-spinner"></div>
+    <h2 id="yukleniyorBaslik">KPSS veritabanı hazırlanıyor…</h2>
+    <p class="silik" id="yukleniyorAlt">İlk açılışta (~6,3 MB) indirilir, sonraki açılışlarda tarayıcı önbelleğinden anında açılır.</p>
+    <div class="yukleniyor-bar"><i id="yukleniyorCubuk" style="width:8%"></i></div>
+  </div>
+</main>
+
+<footer class="alt kap">
+  Veriler ÖSYM'nin yayımladığı KPSS tercih kılavuzları ve yerleştirme sonuçlarından otomatik olarak çıkarılmıştır.
+  Tercih yapmadan önce mutlaka güncel kılavuzu <a href="https://www.osym.gov.tr" target="_blank" rel="noopener">osym.gov.tr</a> üzerinden kontrol edin.
+</footer>
+
+<script src="vendor/sql-wasm.js"></script>
+<script src="assets/db.js"></script>
+<script src="assets/ui.js"></script>
+<script src="assets/pages.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
