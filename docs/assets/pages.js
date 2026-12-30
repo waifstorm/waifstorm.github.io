@@ -645,7 +645,7 @@ ${bodyHtml}`,
     const { yillar, minYil, maxYil, yilBas, yilSon, yilFiltreli } = getYilRange(params);
     const genelGizle = (params.get('genel') ?? '1') === '1';
     const sadeceAof = params.get('aof') === '1';
-    const sirala = params.get('sirala') || (kaynak === 'aciktan' ? 'kontenjan' : 'yerlesen');
+    const sirala = params.get('sirala') || 'kontenjan';
     const ara = (params.get('ara') || '').trim();
     let limitSec = parseInt(params.get('limit') || '100', 10);
     if (![50, 100, 250, 1000].includes(limitSec)) limitSec = 100;
@@ -668,7 +668,7 @@ ${bodyHtml}`,
       min_asc:   'min_taban ASC NULLS LAST, yerlesen DESC',
     };
     const having = (sirala === 'ort_asc' || sirala === 'min_asc') ? 'HAVING yerlesen >= 10 AND min_taban IS NOT NULL' : '';
-    const order = siralar[sirala] || siralar.yerlesen;
+    const order = siralar[sirala] || siralar.kontenjan;
 
     const liste = DB.q(
       `SELECT ng.kod, ng.duzey, ng.aciklama,
@@ -724,7 +724,7 @@ ${bodyHtml}`,
       return '<div class="aof-grup">' + kurumlar.map(k => `<span class="aof-var" data-tip="${esc(k.tip)}">${esc(k.kurum)}</span>`).join('') + '</div>';
     };
 
-    const maxBar = liste.length ? Math.max(1, ...liste.map(r => Number(kaynak === 'aciktan' ? r.kontenjan : r.yerlesen) || 0)) : 1;
+    const maxBar = liste.length ? Math.max(1, ...liste.map(r => Number(sirala === 'yerlesen' ? r.yerlesen : r.kontenjan) || 0)) : 1;
     const madalya = ['🥇 #1', '🥈 #2', '🥉 #3'];
 
     return {
@@ -746,8 +746,8 @@ ${bodyHtml}`,
     <div class="alan"><span>Yıl aralığı</span>${yilSecSelects(yillar, yilBas, yilSon, true)}</div>
     <label class="alan">Sıralama
       <select name="sirala" data-auto-submit>
-        <option value="yerlesen"${sirala === 'yerlesen' ? ' selected' : ''}>En çok atanan (yerleşen)</option>
         <option value="kontenjan"${sirala === 'kontenjan' ? ' selected' : ''}>En çok kontenjan</option>
+        <option value="yerlesen"${sirala === 'yerlesen' ? ' selected' : ''}>En çok atanan (yerleşen)</option>
         <option value="kadro"${sirala === 'kadro' ? ' selected' : ''}>En çok kadro / ilan</option>
         <option value="ort_asc"${sirala === 'ort_asc' ? ' selected' : ''}>En düşük ortalama taban (10+ atama)</option>
         <option value="min_asc"${sirala === 'min_asc' ? ' selected' : ''}>En düşük kapanış puanı (10+ atama)</option>
@@ -784,7 +784,7 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
       <b style="font-size:1rem;">${esc(strimwidth(kisaBolum(r.aciklama), 120))}</b>
       ${aofRozetleri(r.kod)}
       <div class="kars-sayilar">
-        <div><b>${sayi(r.yerlesen)}</b><span>atanan (${sayi(r.kontenjan)} kont.)</span></div>
+        <div><b>${sayi(r.kontenjan)}</b><span>kontenjan (${sayi(r.yerlesen)} atanan)</span></div>
         <div><b>${puan(r.ort_taban)}</b><span>ort. taban (min ${puan(r.min_taban)})</span></div>
       </div>
     </a>`;
@@ -796,7 +796,7 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
     <tbody>
     ${liste.map((r, i) => {
       const D = DUZEYLER[r.duzey];
-      const barVal = Number(kaynak === 'aciktan' ? r.kontenjan : r.yerlesen) || 0;
+      const barVal = Number(sirala === 'yerlesen' ? r.yerlesen : r.kontenjan) || 0;
       const bar = Math.round((barVal / maxBar) * 100);
       return `<tr class="tik" data-href="${hashUrl('bolum', { nitelik: r.kod, kaynak: kaynak !== 'osym' ? kaynak : '' })}">
         <td class="sira-no">${i + 1}</td>
@@ -804,9 +804,9 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
         <td><span class="rozet rozet-ok">${esc(r.kod)}</span></td>
         <td><b>${esc(kisaBolum(r.aciklama))}</b></td>
         <td><span class="etiket">${esc(D ? D.ad : r.duzey)}</span></td>
-        <td class="sag"><b>${sayi(r.kontenjan)}</b>${Number(r.bos) > 0 ? `<br><small class="turuncu">${sayi(r.bos)} boş</small>` : ''}</td>
+        <td class="sag"><b>${sayi(r.kontenjan)}</b><div class="mini-bar"><i style="width:${Math.max(2, bar)}%"></i></div>${Number(r.bos) > 0 ? `<small class="turuncu">${sayi(r.bos)} boş</small>` : ''}</td>
         <td class="sag">${sayi(r.kadro)}</td>
-        <td class="sag"><b>${sayi(r.yerlesen)}</b><div class="mini-bar"><i style="width:${Math.max(2, bar)}%"></i></div></td>
+        <td class="sag">${sayi(r.yerlesen)}</td>
         <td class="sag"><b>${puan(r.min_taban)}</b></td>
         <td class="sag">${puan(r.ort_taban)}</td>
         <td class="sag">${puan(r.max_tavan)}</td>
