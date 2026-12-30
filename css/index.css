@@ -1,4 +1,4 @@
-@import url(http://fonts.googleapis.com/css?family=Source+Sans+Pro|Source+Code+Pro:400,600);
+@import url(https://fonts.googleapis.com/css?family=Source+Sans+Pro:400,600,700|Source+Code+Pro:400,600);
 
 * {
   margin: 0;
@@ -47,7 +47,7 @@ h1, h2 {
   height: 560px;
 }
 
-@media only screen and (max-height: 580px),
+@media only screen and (max-height: 600px),
        only screen and (max-width: 578px) {
   #page {
     top: 14px;
@@ -59,12 +59,13 @@ header {
   position: absolute;
   top: 0;
   bottom: 0;
-  right: 58%;
-  width: 240px;
+  right: 54%;
+  width: 370px;
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
   flex-direction: column;
+  padding-top: 12px;
 }
 
 #header-content {
@@ -109,7 +110,143 @@ header {
 #content {
   position: absolute;
   left: 50%;
-  width: 50%;
+  width: 46%;
+  max-width: 560px;
+}
+
+/* ===== ATAMALAB ÖNE ÇIKAN VİTRİN KARTI ===== */
+#atamalab {
+  margin-top: 26px;
+  text-align: left;
+}
+
+.atamalab-kart {
+  display: block;
+  position: relative;
+  text-decoration: none;
+  color: #f8fafc;
+  background: linear-gradient(145deg, rgba(225, 29, 72, 0.16) 0%, rgba(219, 39, 119, 0.08) 45%, rgba(24, 27, 34, 0.96) 100%);
+  border: 1.5px solid rgba(244, 63, 94, 0.45);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 10px 30px -8px rgba(225, 29, 72, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.atamalab-kart * {
+  cursor: pointer !important;
+}
+
+.atamalab-kart::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #e11d48 0%, #f43f5e 50%, #db2777 100%);
+}
+
+.al-ust {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.al-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #e11d48 0%, #db2777 100%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(225, 29, 72, 0.4);
+}
+
+.al-basliklar {
+  flex: 1;
+}
+
+.al-rozet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: #fda4af;
+  margin-bottom: 2px;
+}
+
+.al-canli {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
+  animation: alNabiz 1.8s infinite;
+  display: inline-block;
+}
+
+@keyframes alNabiz {
+  0%   { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
+  70%  { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+}
+
+.atamalab-kart h2 {
+  font-size: 22px;
+  font-weight: 700;
+  height: auto;
+  line-height: 1.15;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.atamalab-kart h2 span {
+  color: #fb7185;
+}
+
+.al-cta {
+  display: block;
+  text-align: center;
+  margin-top: 14px;
+  background: linear-gradient(135deg, #e11d48 0%, #db2777 100%);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 700;
+  padding: 9px 16px;
+  border-radius: 10px;
+  box-shadow: 0 6px 16px rgba(225, 29, 72, 0.38);
+}
+
+.al-aciklama {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #cbd5e1;
+  padding-top: 0 !important;
+}
+
+.al-etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 11px;
+}
+
+.al-etiketler span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #fecdd3;
+  background: rgba(225, 29, 72, 0.16);
+  border: 1px solid rgba(251, 113, 133, 0.28);
+  padding: 2px 9px;
+  border-radius: 999px;
 }
 
 section {
