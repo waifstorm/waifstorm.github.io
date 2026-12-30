@@ -792,7 +792,7 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
 
   <p class="silik">${liste.length} nitelik kodu listeleniyor (${yilBas === yilSon ? `${yilBas} yılı` : `${yilBas}–${yilSon} arası`}). Satıra tıklayarak o bölümün tüm ilanlarını ve yıllara göre taban puanlarını görebilirsin.</p>
   <div class="tablo-kap"><table class="tablo">
-    <thead><tr><th>#</th><th>Açıköğretim</th><th>Kod</th><th>Bölüm Adı / Öğrenim Koşulu</th><th>Düzey</th><th class="sag">Atanan (Yerleşen)</th><th class="sag">Kontenjan</th><th class="sag">Kadro / İlan</th><th class="sag">En Düşük Taban</th><th class="sag">Ortalama Taban</th><th class="sag">En Yüksek Tavan</th></tr></thead>
+    <thead><tr><th>#</th><th>Açıköğretim</th><th>Kod</th><th>Bölüm Adı / Öğrenim Koşulu</th><th>Düzey</th><th class="sag">Kontenjan</th><th class="sag">Kadro / İlan</th><th class="sag">Atanan (Yerleşen)</th><th class="sag">En Düşük Taban</th><th class="sag">Ortalama Taban</th><th class="sag">En Yüksek Tavan</th></tr></thead>
     <tbody>
     ${liste.map((r, i) => {
       const D = DUZEYLER[r.duzey];
@@ -804,9 +804,9 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
         <td><span class="rozet rozet-ok">${esc(r.kod)}</span></td>
         <td><b>${esc(kisaBolum(r.aciklama))}</b></td>
         <td><span class="etiket">${esc(D ? D.ad : r.duzey)}</span></td>
-        <td class="sag"><b>${sayi(r.yerlesen)}</b><div class="mini-bar"><i style="width:${Math.max(2, bar)}%"></i></div></td>
-        <td class="sag">${sayi(r.kontenjan)}${Number(r.bos) > 0 ? `<br><small class="turuncu">${sayi(r.bos)} boş</small>` : ''}</td>
+        <td class="sag"><b>${sayi(r.kontenjan)}</b>${Number(r.bos) > 0 ? `<br><small class="turuncu">${sayi(r.bos)} boş</small>` : ''}</td>
         <td class="sag">${sayi(r.kadro)}</td>
+        <td class="sag"><b>${sayi(r.yerlesen)}</b><div class="mini-bar"><i style="width:${Math.max(2, bar)}%"></i></div></td>
         <td class="sag"><b>${puan(r.min_taban)}</b></td>
         <td class="sag">${puan(r.ort_taban)}</td>
         <td class="sag">${puan(r.max_tavan)}</td>
