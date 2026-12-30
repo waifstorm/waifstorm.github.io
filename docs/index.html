@@ -1,17 +1,29 @@
 <!doctype html>
-<html lang="tr" data-tema="acik">
+<html lang="tr" data-tema="acik" data-palet="kizil">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KPSS Tercih Rehberi</title>
-<meta name="description" content="2020–2026 ÖSYM KPSS merkezi yerleştirme kadroları, taban/tavan puanlar, bölüm analizi, karşılaştırma ve kesişim/fark analizi.">
+<title>AtamaLab · KPSS Veri &amp; Tercih Laboratuvarı</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<meta name="description" content="AtamaLab: 2020–2026 ÖSYM KPSS merkezi yerleştirme ve Kariyer Kapısı açıktan alım kadroları, taban/tavan puanlar, bölüm analizi, karşılaştırma ve kesişim/fark analizi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
-<script>try{var t=localStorage.getItem('tema');if(t)document.documentElement.dataset.tema=t;}catch(e){}</script>
+<script>try{var t=localStorage.getItem('tema');if(t)document.documentElement.dataset.tema=t;var p=localStorage.getItem('palet');if(p)document.documentElement.dataset.palet=p;}catch(e){}</script>
 </head>
 <body>
 <header class="ust">
   <div class="kap ust-ic">
-    <a class="logo" href="#/"><span class="logo-k">K</span> KPSS Tercih Rehberi</a>
+    <a class="logo" href="#/">
+      <span class="logo-k" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 3h6M10 3v5.2L5.3 17.6A2.2 2.2 0 0 0 7.3 21h9.4a2.2 2.2 0 0 0 2-3.4L14 8.2V3"/>
+          <path d="M8.5 17v-2M12 17v-4M15.5 17v-5.5" stroke-width="2.2"/>
+        </svg>
+      </span>
+      <span class="logo-yazi">Atama<span class="logo-lab">Lab</span></span>
+    </a>
     <button class="menu-ac" aria-label="Menü" onclick="document.body.classList.toggle('menu-acik')">☰</button>
     <nav id="anaNav">
       <a href="#/" data-route="">Ana Sayfa</a>
@@ -22,7 +34,24 @@
       <a href="#/kesisim" data-route="kesisim">Kesişim / Fark</a>
       <a href="#/yerlestirmeler" data-route="yerlestirmeler">Yerleştirmeler</a>
       <a href="#/nitelik" data-route="nitelik">Nitelik Kodları</a>
-      <button class="tema" title="Koyu / açık tema" onclick="temaDegistir()">◐</button>
+      <div class="tema-arac">
+        <button type="button" class="palet-btn" title="Renk skalası ve tema" onclick="paletAcKapat(event)"><span class="palet-nokta"></span> Tema</button>
+        <div class="palet-panel" id="paletPanel">
+          <div class="palet-baslik">Renk Skalası</div>
+          <div class="palet-liste">
+            <button type="button" class="palet-sec" data-palet-sec="okyanus" onclick="paletSec('okyanus')"><i style="background:linear-gradient(135deg,#2563eb,#4f46e5)"></i> Okyanus (Lacivert)</button>
+            <button type="button" class="palet-sec" data-palet-sec="zumrut" onclick="paletSec('zumrut')"><i style="background:linear-gradient(135deg,#059669,#0d9488)"></i> Zümrüt (Yeşil)</button>
+            <button type="button" class="palet-sec" data-palet-sec="kraliyet" onclick="paletSec('kraliyet')"><i style="background:linear-gradient(135deg,#7c3aed,#4f46e5)"></i> Kraliyet (Mor)</button>
+            <button type="button" class="palet-sec" data-palet-sec="kehribar" onclick="paletSec('kehribar')"><i style="background:linear-gradient(135deg,#d97706,#ea580c)"></i> Kehribar (Turuncu)</button>
+            <button type="button" class="palet-sec" data-palet-sec="kizil" onclick="paletSec('kizil')"><i style="background:linear-gradient(135deg,#e11d48,#db2777)"></i> Kızıl (Bordo)</button>
+          </div>
+          <div class="palet-mod">
+            <button type="button" data-tema-sec="acik" onclick="temaSec('acik')">☀ Açık</button>
+            <button type="button" data-tema-sec="koyu" onclick="temaSec('koyu')">☾ Koyu</button>
+          </div>
+        </div>
+        <button type="button" class="tema" title="Koyu / açık tema" onclick="temaDegistir()">◐</button>
+      </div>
     </nav>
   </div>
 </header>
@@ -30,7 +59,7 @@
 <main class="kap" id="app">
   <div class="yukleniyor-kutu" id="yukleniyor">
     <div class="yukleniyor-spinner"></div>
-    <h2 id="yukleniyorBaslik">KPSS veritabanı hazırlanıyor…</h2>
+    <h2 id="yukleniyorBaslik">AtamaLab veritabanı hazırlanıyor…</h2>
     <p class="silik" id="yukleniyorAlt">İlk açılışta (~9,3 MB) indirilir, sonraki açılışlarda tarayıcı önbelleğinden anında açılır.</p>
     <div class="yukleniyor-bar"><i id="yukleniyorCubuk" style="width:8%"></i></div>
   </div>

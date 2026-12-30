@@ -87,6 +87,10 @@ const Pages = (() => {
       nav: '',
       html: `
 <section class="hero">
+  <span class="hero-rozet">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v5.2L5.3 17.6A2.2 2.2 0 0 0 7.3 21h9.4a2.2 2.2 0 0 0 2-3.4L14 8.2V3"/></svg>
+    AtamaLab · ÖSYM + Kariyer Kapısı Veri Laboratuvarı
+  </span>
   <h1>KPSS tercihlerini geçmiş verilerle yap</h1>
   <p>${esc(ozet.ilk)}–${esc(ozet.son)} yılları arasındaki tüm ÖSYM merkezi yerleştirmelerinin
      kadroları, nitelik kodları, taban ve tavan puanları tek yerde.</p>
@@ -101,7 +105,7 @@ const Pages = (() => {
 
 <section class="iki-kolon">
   <form class="kart giris-kart" data-route="puan">
-    <h2>🎯 Puanıma uygun kadrolar</h2>
+    <h2><span class="kart-ikon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></span> Puanıma uygun kadrolar</h2>
     <p class="silik">Puanını ve bölümünü gir; geçmişte bu puanla yerleşebileceğin kadroları gör.</p>
     <div class="sekmeler">
       ${Object.entries(DUZEYLER).map(([d, i]) =>
@@ -115,7 +119,7 @@ const Pages = (() => {
   </form>
 
   <div class="kart giris-kart">
-    <h2>📚 Bölüm / Nitelik analizi</h2>
+    <h2><span class="kart-ikon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg></span> Bölüm / Nitelik analizi</h2>
     <p class="silik">Bölümünü veya nitelik kodunu yaz; 2020'den bu yana yıl yıl hangi kadroların kaç puanla kapandığını gör.</p>
     <div class="otomatik" data-tur="nitelik" data-hedef="bolum">
       <input type="search" placeholder="örn. tıbbi dokümantasyon, 3047, hukuk, 4419…" autocomplete="off">
@@ -168,7 +172,7 @@ ${sonAciktan.length ? `
   function renderPuan(params) {
     const duzeyRaw = params.get('duzey') || 'lisans';
     const duzey = DUZEYLER[duzeyRaw] ? duzeyRaw : 'lisans';
-    const kaynak = kaynakAl(params, 'osym');
+    const kaynak = kaynakAl(params, 'hepsi');
     const D = DUZEYLER[duzey];
     const puanStr = (params.get('puan') || '').trim();
     const puanHam = puanStr.replace(',', '.');
@@ -384,7 +388,7 @@ ${sonucHtml}`,
   /* ==================== 3. BÖLÜM ANALİZİ ==================== */
   function renderBolum(params) {
     let duzey = (params.get('duzey') || '').trim();
-    const kaynak = kaynakAl(params, 'osym');
+    const kaynak = kaynakAl(params, 'hepsi');
     const programKod = (params.get('program') || '').trim();
     const nitelikKod = (params.get('nitelik') || '').trim();
     const herhangi = params.get('herhangi') === '1';
@@ -493,7 +497,7 @@ ${sonucHtml}`,
     const bolumBase = program
       ? { duzey, program: programKod, herhangi: herhangi ? '1' : '' }
       : { nitelik: nitelikKod };
-    if (kaynak !== 'osym') bolumBase.kaynak = kaynak;
+    if (kaynak !== 'hepsi') bolumBase.kaynak = kaynak;
     if (yilBas > minYil) bolumBase.yil_bas = yilBas;
     if (yilSon < maxYil) bolumBase.yil_son = yilSon;
 
@@ -641,7 +645,7 @@ ${bodyHtml}`,
   function renderEnCok(params) {
     let duzey = (params.get('duzey') || '').trim();
     if (duzey && !DUZEYLER[duzey]) duzey = '';
-    const kaynak = kaynakAl(params, 'osym');
+    const kaynak = kaynakAl(params, 'hepsi');
     const { yillar, minYil, maxYil, yilBas, yilSon, yilFiltreli } = getYilRange(params);
     const genelGizle = (params.get('genel') ?? '1') === '1';
     const sadeceAof = params.get('aof') === '1';
@@ -798,7 +802,7 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
       const D = DUZEYLER[r.duzey];
       const barVal = Number(sirala === 'yerlesen' ? r.yerlesen : r.kontenjan) || 0;
       const bar = Math.round((barVal / maxBar) * 100);
-      return `<tr class="tik" data-href="${hashUrl('bolum', { nitelik: r.kod, kaynak: kaynak !== 'osym' ? kaynak : '' })}">
+      return `<tr class="tik" data-href="${hashUrl('bolum', { nitelik: r.kod, kaynak: kaynak !== 'hepsi' ? kaynak : '' })}">
         <td class="sira-no">${i + 1}</td>
         <td>${aofRozetleri(r.kod)}</td>
         <td><span class="rozet rozet-ok">${esc(r.kod)}</span></td>
@@ -821,7 +825,7 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
   /* ==================== 5. KARŞILAŞTIR ==================== */
   function renderKarsilastir(params) {
     const kodlar = kodlarAl(params.get('kodlar')).slice(0, 6);
-    const kaynak = kaynakAl(params, 'osym');
+    const kaynak = kaynakAl(params, 'hepsi');
     const secYil = parseInt(params.get('yil') || '0', 10) || 0;
     const { yillar: tumYillarDb, minYil, maxYil, yilBas, yilSon, yilFiltreli } = getYilRange(params);
 
@@ -1082,7 +1086,7 @@ ${bodyHtml}`,
   /* ==================== 6. KESİŞİM / FARK ==================== */
   function renderKesisim(params) {
     const kodlar = kodlarAl(params.get('kodlar')).slice(0, 4);
-    const kaynak = kaynakAl(params, 'osym');
+    const kaynak = kaynakAl(params, 'hepsi');
     let secGrup = (params.get('grup') || '').trim();
     const { yillar: tumYillarDb, minYil, maxYil, yilBas, yilSon, yilFiltreli } = getYilRange(params);
     const yilEtiket = yilBas === yilSon ? `${yilBas}` : `${yilBas}–${yilSon}`;
@@ -1092,7 +1096,7 @@ ${bodyHtml}`,
     const tamMask = n > 0 ? (1 << n) - 1 : 0;
     const par = {
       kodlar: kodlar.join(' '),
-      kaynak: kaynak !== 'osym' ? kaynak : '',
+      kaynak: kaynak !== 'hepsi' ? kaynak : '',
       yil_bas: yilBas > minYil ? yilBas : '',
       yil_son: yilSon < maxYil ? yilSon : '',
     };
@@ -1470,7 +1474,7 @@ ${bodyHtml}`,
   function renderYerlestirmeler(params) {
     const id = parseInt(params.get('id') || '0', 10) || 0;
     if (!id) {
-      const kaynak = kaynakAl(params, 'osym');
+      const kaynak = kaynakAl(params, 'hepsi');
       const liste = DB.q(
         `SELECT y.*, COUNT(k.id) AS kadro, SUM(COALESCE(k.kontenjan, k.adet, 0)) AS kontenjan, SUM(k.yerlesen) AS yerlesen, SUM(k.bos) AS bos,
                 MIN(k.taban) AS min, MAX(k.tavan) AS max

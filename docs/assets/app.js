@@ -26,7 +26,7 @@
     const handler = Pages[route] || Pages[''];
     try {
       const res = handler(params);
-      document.title = `${res.title} · KPSS Tercih Rehberi`;
+      document.title = `${res.title} · AtamaLab`;
       setActiveNav(res.nav);
       appEl.innerHTML = res.html;
       bindPageWidgets(appEl);

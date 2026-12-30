@@ -1,10 +1,35 @@
 /* Yardımcı fonksiyonlar, SVG grafikler, otomatik tamamlama, çipler, tema ve ipucu balonları */
 
-function temaDegistir() {
-  const h = document.documentElement;
-  h.dataset.tema = h.dataset.tema === 'koyu' ? 'acik' : 'koyu';
-  try { localStorage.setItem('tema', h.dataset.tema); } catch (e) {}
+function temaSenk() {
+  const t = document.documentElement.dataset.tema || 'acik';
+  const p = document.documentElement.dataset.palet || 'kizil';
+  document.querySelectorAll('[data-palet-sec]').forEach(b => b.classList.toggle('aktif', b.dataset.paletSec === p));
+  document.querySelectorAll('[data-tema-sec]').forEach(b => b.classList.toggle('aktif', b.dataset.temaSec === t));
 }
+function temaDegistir() {
+  temaSec(document.documentElement.dataset.tema === 'koyu' ? 'acik' : 'koyu');
+}
+function temaSec(t) {
+  document.documentElement.dataset.tema = t;
+  try { localStorage.setItem('tema', t); } catch (e) {}
+  temaSenk();
+}
+function paletSec(p) {
+  document.documentElement.dataset.palet = p;
+  try { localStorage.setItem('palet', p); } catch (e) {}
+  temaSenk();
+}
+function paletAcKapat(e) {
+  if (e) e.stopPropagation();
+  const panel = document.getElementById('paletPanel');
+  if (!panel) return;
+  temaSenk();
+  panel.classList.toggle('acik');
+}
+document.addEventListener('click', e => {
+  const panel = document.getElementById('paletPanel');
+  if (panel && panel.classList.contains('acik') && !e.target.closest('.tema-arac')) panel.classList.remove('acik');
+});
 
 function trFold(s) {
   const m = {
@@ -48,12 +73,12 @@ function sayi(n) {
 }
 
 const KAYNAKLAR = {
+  hepsi:   'Tümü (ÖSYM + Açıktan)',
   osym:    'ÖSYM (Merkezi)',
   aciktan: 'Açıktan (Kariyer Kapısı)',
-  hepsi:   'Tümü (ÖSYM + Açıktan)',
 };
 
-function kaynakAl(params, vars = 'osym') {
+function kaynakAl(params, vars = 'hepsi') {
   const k = (params.get('kaynak') || vars).trim();
   return KAYNAKLAR[k] ? k : vars;
 }
