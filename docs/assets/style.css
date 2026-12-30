@@ -65,6 +65,9 @@ a.kart.mini:hover { border-color: var(--ana); text-decoration: none; }
 .iki-kolon { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .uc-kolon { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .etiket { display: inline-block; background: var(--ana-2); color: var(--ana); font-weight: 600; font-size: .78rem; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.etiket-aciktan { background: var(--turuncu-2); color: var(--turuncu); }
+.kaynak-sekmeler { margin-bottom: 12px; }
+.kaynak-sekmeler label.kaynak-aciktan input:checked + span { background: var(--turuncu); border-color: var(--turuncu); color: #fff; }
 
 .hero { padding: 36px 0 20px; }
 .hero h1 { font-size: 2.2rem; margin: 0 0 8px; }

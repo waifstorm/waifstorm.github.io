@@ -47,8 +47,42 @@ function sayi(n) {
   return n == null || n === '' ? '—' : fmtNum(Math.round(Number(n)), 0);
 }
 
+const KAYNAKLAR = {
+  osym:    'ÖSYM (Merkezi)',
+  aciktan: 'Açıktan (Kariyer Kapısı)',
+  hepsi:   'Tümü (ÖSYM + Açıktan)',
+};
+
+function kaynakAl(params, vars = 'osym') {
+  const k = (params.get('kaynak') || vars).trim();
+  return KAYNAKLAR[k] ? k : vars;
+}
+
+function kaynakSql(kaynak, alias = 'y') {
+  if (kaynak === 'osym') return `${alias}.kaynak = 'osym'`;
+  if (kaynak === 'aciktan') return `${alias}.kaynak = 'aciktan'`;
+  return '1=1';
+}
+
+function kaynakSecici(kaynak, auto = true) {
+  const attr = auto ? ' data-auto-submit' : '';
+  return '<div class="sekmeler kaynak-sekmeler">' + Object.entries(KAYNAKLAR).map(([k, ad]) => {
+    const cls = k === 'aciktan' ? ' class="kaynak-aciktan"' : '';
+    return `<label${cls}><input type="radio" name="kaynak" value="${k}"${k === kaynak ? ' checked' : ''}${attr}><span>${esc(ad)}</span></label>`;
+  }).join('') + '</div>';
+}
+
 function yerlestirmeAdi(r) {
+  if ((r.kaynak || 'osym') === 'aciktan') {
+    const t = r.tarih ? `${String(r.tarih).slice(8, 10)}.${String(r.tarih).slice(5, 7)}.${String(r.tarih).slice(0, 4)}` : String(r.yil);
+    return `AÇIKTAN · ${t}`;
+  }
   return `KPSS-${r.yil}/${r.no}`;
+}
+
+function yerlestirmeEtiket(r) {
+  const cls = (r.kaynak || 'osym') === 'aciktan' ? 'etiket etiket-aciktan' : 'etiket';
+  return `<span class="${cls}">${esc(yerlestirmeAdi(r))}</span>`;
 }
 
 function kisaBolum(a) {

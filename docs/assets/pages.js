@@ -41,18 +41,28 @@ const Pages = (() => {
     const ozet = DB.q(
       `SELECT COUNT(DISTINCT y.id) AS yerlestirme, COUNT(k.id) AS kadro, SUM(k.kontenjan) AS kontenjan,
               SUM(k.yerlesen) AS yerlesen, MIN(y.yil) AS ilk, MAX(y.yil) AS son
-       FROM yerlestirme y LEFT JOIN kadro k ON k.yerlestirme_id = y.id`
+       FROM yerlestirme y LEFT JOIN kadro k ON k.yerlestirme_id = y.id WHERE y.kaynak = 'osym'`
     )[0];
-    const programSay = Number(DB.q1('SELECT COUNT(DISTINCT duzey || kod) FROM program'));
+    const acikOzet = DB.q(
+      `SELECT COUNT(DISTINCT y.id) AS ilan, COUNT(k.id) AS kadro, SUM(k.kontenjan) AS kontenjan
+       FROM yerlestirme y LEFT JOIN kadro k ON k.yerlestirme_id = y.id WHERE y.kaynak = 'aciktan'`
+    )[0];
     const sonlar = DB.q(
       `SELECT y.*, COUNT(k.id) AS kadro, SUM(k.kontenjan) AS kontenjan, SUM(k.yerlesen) AS yerlesen
        FROM yerlestirme y LEFT JOIN kadro k ON k.yerlestirme_id = y.id
+       WHERE y.kaynak = 'osym'
        GROUP BY y.id ORDER BY y.yil DESC, y.no DESC LIMIT 6`
+    );
+    const sonAciktan = DB.q(
+      `SELECT y.*, COUNT(k.id) AS kadro, SUM(k.kontenjan) AS kontenjan
+       FROM yerlestirme y LEFT JOIN kadro k ON k.yerlestirme_id = y.id
+       WHERE y.kaynak = 'aciktan'
+       GROUP BY y.id ORDER BY y.tarih DESC, y.id DESC LIMIT 6`
     );
     const yillik = DB.q(
       `SELECT y.yil, k.duzey, AVG(k.taban) AS ort
        FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
-       WHERE k.taban IS NOT NULL AND k.duzey IS NOT NULL
+       WHERE y.kaynak = 'osym' AND k.taban IS NOT NULL AND k.duzey IS NOT NULL
        GROUP BY y.yil, k.duzey`
     );
     const seriler = {};
@@ -81,11 +91,11 @@ const Pages = (() => {
   <p>${esc(ozet.ilk)}–${esc(ozet.son)} yılları arasındaki tüm ÖSYM merkezi yerleştirmelerinin
      kadroları, nitelik kodları, taban ve tavan puanları tek yerde.</p>
   <div class="istat-satir">
-    <div class="istat"><b>${sayi(ozet.yerlestirme)}</b><span>yerleştirme</span></div>
-    <div class="istat"><b>${sayi(ozet.kadro)}</b><span>kadro / pozisyon</span></div>
-    <div class="istat"><b>${sayi(ozet.kontenjan)}</b><span>toplam kontenjan</span></div>
-    <div class="istat"><b>${sayi(ozet.yerlesen)}</b><span>yerleşen aday</span></div>
-    <div class="istat"><b>${sayi(programSay)}</b><span>bölüm / alan</span></div>
+    <div class="istat"><b>${sayi(ozet.yerlestirme)}</b><span>ÖSYM yerleştirme</span></div>
+    <div class="istat"><b>${sayi(ozet.kadro)}</b><span>ÖSYM kadro</span></div>
+    <div class="istat"><b>${sayi(ozet.kontenjan)}</b><span>ÖSYM kontenjan</span></div>
+    <div class="istat"><b>${sayi(acikOzet.ilan)}</b><span>Kariyer Kapısı açıktan ilan</span></div>
+    <div class="istat"><b>${sayi(acikOzet.kontenjan)}</b><span>Açıktan kontenjan (2021–2026)</span></div>
   </div>
 </section>
 
@@ -124,17 +134,33 @@ const Pages = (() => {
 </section>
 
 <section>
-  <h2>Son yerleştirmeler</h2>
+  <h2>Son ÖSYM yerleştirmeleri</h2>
   <div class="izgara">
     ${sonlar.map(y => `
       <a class="kart mini" href="${hashUrl('yerlestirmeler', { id: y.id })}">
-        <span class="etiket">${yerlestirmeAdi(y)}</span>
+        ${yerlestirmeEtiket(y)}
         <b>${esc(y.ad)}</b>
-        <span class="silik">${sayi(y.kadro)} kadro · ${sayi(y.kontenjan)} kontenjan · ${sayi(y.yerlesen)} yerleşen</span>
+        <span class="silik">${sayi(y.kadro)} kadro · ${sayi(y.kontenjan)} kontenjan${Number(y.yerlesen) > 0 ? ' · ' + sayi(y.yerlesen) + ' yerleşen' : ''}</span>
       </a>
     `).join('')}
   </div>
-</section>`,
+</section>
+${sonAciktan.length ? `
+<section>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;">
+    <h2>Son Kariyer Kapısı açıktan alımları (2021–2026)</h2>
+    <a href="${hashUrl('yerlestirmeler', { kaynak: 'aciktan' })}" class="silik" style="font-size:.9rem;">Tümünü gör (${sayi(acikOzet.ilan)}) →</a>
+  </div>
+  <div class="izgara">
+    ${sonAciktan.map(y => `
+      <a class="kart mini" href="${hashUrl('yerlestirmeler', { id: y.id })}">
+        ${yerlestirmeEtiket(y)}
+        <b>${esc(strimwidth(y.ad, 90))}</b>
+        <span class="silik">${sayi(y.kadro)} kadro · ${sayi(y.kontenjan)} kontenjan</span>
+      </a>
+    `).join('')}
+  </div>
+</section>` : ''}`,
     };
   }
 
@@ -142,6 +168,7 @@ const Pages = (() => {
   function renderPuan(params) {
     const duzeyRaw = params.get('duzey') || 'lisans';
     const duzey = DUZEYLER[duzeyRaw] ? duzeyRaw : 'lisans';
+    const kaynak = kaynakAl(params, 'osym');
     const D = DUZEYLER[duzey];
     const puanStr = (params.get('puan') || '').trim();
     const puanHam = puanStr.replace(',', '.');
@@ -169,18 +196,18 @@ const Pages = (() => {
     const aramaYapildi = puanVal !== null || kodlar.length > 0;
 
     if (aramaYapildi && egitim.length) {
-      const w = ['k.duzey = ?'];
+      const w = ['k.duzey = ?', kaynakSql(kaynak)];
       const p = [duzey];
       const inSql = egitim.map(() => '?').join(',');
       w.push(`EXISTS (SELECT 1 FROM kadro_nitelik kn WHERE kn.kadro_id = k.id AND kn.kod IN (${inSql}))`);
       p.push(...egitim);
 
-      if (puanVal !== null) {
+      if (puanVal !== null && kaynak !== 'aciktan') {
         if (mod === 'ust') {
           w.push('k.taban > ? AND k.taban <= ?');
           p.push(puanVal, puanVal + 3);
         } else {
-          w.push(bosDahil ? '((k.taban IS NOT NULL AND k.taban <= ?) OR k.bos > 0)' : '(k.taban IS NOT NULL AND k.taban <= ?)');
+          w.push(bosDahil ? '((k.taban IS NOT NULL AND k.taban <= ?) OR k.bos > 0)' : (kaynak === 'hepsi' ? "((k.taban IS NOT NULL AND k.taban <= ?) OR y.kaynak = 'aciktan')" : '(k.taban IS NOT NULL AND k.taban <= ?)'));
           p.push(puanVal);
         }
       }
@@ -219,7 +246,7 @@ const Pages = (() => {
          WHERE ${where} GROUP BY y.yil ORDER BY y.yil DESC`, p
       );
       sonuc = DB.q(
-        `SELECT k.*, y.yil, y.no, y.ad AS yad
+        `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih
          FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
          WHERE ${where} ORDER BY ${order} LIMIT ${limit} OFFSET ${(sayfa - 1) * limit}`, p
       );
@@ -232,7 +259,7 @@ const Pages = (() => {
     }
 
     const par = {
-      duzey, puan: puanStr, kodlar: kodlar.join(' '), herhangi: herhangi ? '1' : '0',
+      duzey, kaynak, puan: puanStr, kodlar: kodlar.join(' '), herhangi: herhangi ? '1' : '0',
       eksart: eksartGizle ? '1' : '', bos: bosDahil ? '1' : '', mod: mod === 'ust' ? 'ust' : '',
       yil_bas: yilBas > minYil ? yilBas : '', yil_son: yilSon < maxYil ? yilSon : '',
       il, ara, sirala,
@@ -274,7 +301,7 @@ const Pages = (() => {
               const ek = String(r.nitelikler || '').split(/\s+/).filter(k => k && k[0] !== D.hane && !kodSet.has(k));
               const fark = (puanVal !== null && r.taban != null) ? puanVal - Number(r.taban) : null;
               return `<tr class="tik" data-href="${hashUrl('kadro', { id: r.id })}">
-                <td><span class="etiket">${yerlestirmeAdi(r)}</span></td>
+                <td>${yerlestirmeEtiket(r)}</td>
                 <td>${esc(r.kurum)}${r.istihdam ? `<br><small class="silik">${esc(r.istihdam)}</small>` : ''}</td>
                 <td><b>${esc(r.unvan)}</b></td>
                 <td>${esc(r.il)}${r.ilce ? `<br><small class="silik">${esc(r.ilce)}</small>` : ''}</td>
@@ -298,6 +325,7 @@ const Pages = (() => {
       html: `
 <h1>Puanıma uygun kadrolar</h1>
 <form class="kart filtre" data-route="puan" id="puanForm">
+  ${kaynakSecici(kaynak)}
   <div class="sekmeler">
     ${Object.entries(DUZEYLER).map(([d, i]) =>
       `<label><input type="radio" name="duzey" value="${d}"${d === duzey ? ' checked' : ''} data-auto-submit><span>${esc(i.ad)} <small>${i.puan}</small></span></label>`
@@ -356,6 +384,7 @@ ${sonucHtml}`,
   /* ==================== 3. BÖLÜM ANALİZİ ==================== */
   function renderBolum(params) {
     let duzey = (params.get('duzey') || '').trim();
+    const kaynak = kaynakAl(params, 'osym');
     const programKod = (params.get('program') || '').trim();
     const nitelikKod = (params.get('nitelik') || '').trim();
     const herhangi = params.get('herhangi') === '1';
@@ -383,7 +412,7 @@ ${sonucHtml}`,
     let kadrolar = [];
     if (kodlar.length) {
       const inSql = kodlar.map(() => '?').join(',');
-      const ySql = yilFiltreli ? ' AND y.yil BETWEEN ? AND ?' : '';
+      const ySql = (yilFiltreli ? ' AND y.yil BETWEEN ? AND ?' : '') + ' AND ' + kaynakSql(kaynak);
       if (program) {
         const D = DUZEYLER[duzey];
         const herhangiSql = herhangi ? ' OR kn.kod = ?' : '';
@@ -392,22 +421,22 @@ ${sonucHtml}`,
         p.push(...kodlar, duzey);
         if (yilFiltreli) p.push(yilBas, yilSon);
         kadrolar = DB.q(
-          `SELECT k.*, y.yil, y.no, y.ad AS yad FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
+          `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
            WHERE k.id IN (
              SELECT kn.kadro_id FROM kadro_nitelik kn JOIN kadro k2 ON k2.id = kn.kadro_id
              WHERE EXISTS (SELECT 1 FROM nitelik_alan na WHERE na.yerlestirme_id = k2.yerlestirme_id AND na.nitelik_kod = kn.kod AND na.alan_kod = ?)
                    ${herhangiSql}
                    OR (kn.kod IN (${inSql}) AND NOT EXISTS (SELECT 1 FROM nitelik_alan na2 WHERE na2.yerlestirme_id = k2.yerlestirme_id))
            ) AND k.duzey = ? ${ySql}
-           ORDER BY y.yil DESC, y.no DESC, k.taban DESC NULLS LAST`, p
+           ORDER BY y.yil DESC, y.tarih DESC, y.no DESC, k.taban DESC NULLS LAST`, p
         );
       } else {
         const p = [...kodlar];
         if (yilFiltreli) p.push(yilBas, yilSon);
         kadrolar = DB.q(
-          `SELECT k.*, y.yil, y.no, y.ad AS yad FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
+          `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
            WHERE k.id IN (SELECT kadro_id FROM kadro_nitelik WHERE kod IN (${inSql})) ${ySql}
-           ORDER BY y.yil DESC, y.no DESC, k.taban DESC NULLS LAST`, p
+           ORDER BY y.yil DESC, y.tarih DESC, y.no DESC, k.taban DESC NULLS LAST`, p
         );
       }
       const tumKod = [];
@@ -464,6 +493,7 @@ ${sonucHtml}`,
     const bolumBase = program
       ? { duzey, program: programKod, herhangi: herhangi ? '1' : '' }
       : { nitelik: nitelikKod };
+    if (kaynak !== 'osym') bolumBase.kaynak = kaynak;
     if (yilBas > minYil) bolumBase.yil_bas = yilBas;
     if (yilSon < maxYil) bolumBase.yil_son = yilSon;
 
@@ -492,7 +522,7 @@ ${sonucHtml}`,
         detayBloklar += `
         <details class="kart yerl-blok" open>
           <summary>
-            <span class="etiket">${yerlestirmeAdi(b)}</span> <b>${esc(b.yad)}</b>
+            ${yerlestirmeEtiket(b)} <b>${esc(b.yad)}</b>
             <span class="silik"> · ${blok.kadrolar.length} kadro · ${sayi(blokKont)} kontenjan</span>
           </summary>
           <div class="tablo-kap"><table class="tablo">
@@ -580,12 +610,21 @@ ${sonucHtml}`,
       html: `
 <h1>${kisaBaslik ? esc(kisaBaslik) : 'Bölüm / Nitelik analizi'}${kisaBaslik && DUZEYLER[duzey] ? ` <span class="etiket">${esc(DUZEYLER[duzey].ad + ' · ' + DUZEYLER[duzey].puan)}</span>` : ''}</h1>
 <div class="kart">
+  ${baslik ? `<form data-route="bolum" style="margin-bottom:10px;">
+    ${program
+      ? `<input type="hidden" name="duzey" value="${esc(duzey)}"><input type="hidden" name="program" value="${esc(programKod)}">${herhangi ? '<input type="hidden" name="herhangi" value="1">' : ''}`
+      : `<input type="hidden" name="nitelik" value="${esc(nitelikKod)}">`}
+    ${yilBas > minYil ? `<input type="hidden" name="yil_bas" value="${yilBas}">` : ''}
+    ${yilSon < maxYil ? `<input type="hidden" name="yil_son" value="${yilSon}">` : ''}
+    ${kaynakSecici(kaynak)}
+  </form>` : ''}
   <div class="filtre-izgara" style="grid-template-columns:1fr 220px;margin-bottom:0;align-items:end;">
     <div class="otomatik buyuk" data-tur="nitelik" data-hedef="bolum">
       <input type="search" value="${esc(nitelikKod ? nitelikKod + (seciliAd ? ' - ' + strimwidth(seciliAd, 80) : '') : '')}" placeholder="Bölüm adı veya nitelik kodu yaz… (örn. tıbbi dokümantasyon, 3047, hukuk, 4419)" autocomplete="off"${baslik ? '' : ' autofocus'}>
       <ul class="oneriler"></ul>
     </div>
     ${baslik ? `<form data-route="bolum" class="alan">
+      <input type="hidden" name="kaynak" value="${esc(kaynak)}">
       ${program
         ? `<input type="hidden" name="duzey" value="${esc(duzey)}"><input type="hidden" name="program" value="${esc(programKod)}">${herhangi ? '<input type="hidden" name="herhangi" value="1">' : ''}`
         : `<input type="hidden" name="nitelik" value="${esc(nitelikKod)}">`}
@@ -602,15 +641,16 @@ ${bodyHtml}`,
   function renderEnCok(params) {
     let duzey = (params.get('duzey') || '').trim();
     if (duzey && !DUZEYLER[duzey]) duzey = '';
+    const kaynak = kaynakAl(params, 'osym');
     const { yillar, minYil, maxYil, yilBas, yilSon, yilFiltreli } = getYilRange(params);
     const genelGizle = (params.get('genel') ?? '1') === '1';
     const sadeceAof = params.get('aof') === '1';
-    const sirala = params.get('sirala') || 'yerlesen';
+    const sirala = params.get('sirala') || (kaynak === 'aciktan' ? 'kontenjan' : 'yerlesen');
     const ara = (params.get('ara') || '').trim();
     let limitSec = parseInt(params.get('limit') || '100', 10);
     if (![50, 100, 250, 1000].includes(limitSec)) limitSec = 100;
 
-    const w = ["ng.duzey IN ('lisans', 'onlisans', 'ortaogretim')"];
+    const w = ["ng.duzey IN ('lisans', 'onlisans', 'ortaogretim')", kaynakSql(kaynak)];
     const p = [];
     if (duzey) { w.push('ng.duzey = ?'); p.push(duzey); }
     if (yilFiltreli) { w.push('y.yil BETWEEN ? AND ?'); p.push(yilBas, yilSon); }
@@ -684,7 +724,7 @@ ${bodyHtml}`,
       return '<div class="aof-grup">' + kurumlar.map(k => `<span class="aof-var" data-tip="${esc(k.tip)}">${esc(k.kurum)}</span>`).join('') + '</div>';
     };
 
-    const maxYerl = liste.length ? Math.max(1, ...liste.map(r => Number(r.yerlesen || 0))) : 1;
+    const maxBar = liste.length ? Math.max(1, ...liste.map(r => Number(kaynak === 'aciktan' ? r.kontenjan : r.yerlesen) || 0)) : 1;
     const madalya = ['🥇 #1', '🥈 #2', '🥉 #3'];
 
     return {
@@ -692,9 +732,10 @@ ${bodyHtml}`,
       nav: 'en-cok',
       html: `
 <h1>En Çok Atanan Nitelik Kodları &amp; Bölümler</h1>
-<p class="silik" style="margin-top:-6px;margin-bottom:16px;">ÖSYM KPSS yerleştirmelerinde en çok atama yapılan öğrenim nitelik kodları ve bölüm adları (tıklayarak yıl yıl detayını inceleyebilirsin).</p>
+<p class="silik" style="margin-top:-6px;margin-bottom:16px;">ÖSYM ve Kariyer Kapısı KPSS yerleştirmelerinde en çok atama yapılan öğrenim nitelik kodları ve bölüm adları (tıklayarak yıl yıl detayını inceleyebilirsin).</p>
 
 <form class="kart filtre" data-route="en-cok">
+  ${kaynakSecici(kaynak)}
   <div class="sekmeler">
     <label><input type="radio" name="duzey" value=""${duzey === '' ? ' checked' : ''} data-auto-submit><span>Tümü</span></label>
     ${Object.entries(DUZEYLER).map(([d, i]) =>
@@ -755,8 +796,9 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
     <tbody>
     ${liste.map((r, i) => {
       const D = DUZEYLER[r.duzey];
-      const bar = Math.round((Number(r.yerlesen || 0) / maxYerl) * 100);
-      return `<tr class="tik" data-href="${hashUrl('bolum', { nitelik: r.kod })}">
+      const barVal = Number(kaynak === 'aciktan' ? r.kontenjan : r.yerlesen) || 0;
+      const bar = Math.round((barVal / maxBar) * 100);
+      return `<tr class="tik" data-href="${hashUrl('bolum', { nitelik: r.kod, kaynak: kaynak !== 'osym' ? kaynak : '' })}">
         <td class="sira-no">${i + 1}</td>
         <td>${aofRozetleri(r.kod)}</td>
         <td><span class="rozet rozet-ok">${esc(r.kod)}</span></td>
@@ -779,6 +821,7 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
   /* ==================== 5. KARŞILAŞTIR ==================== */
   function renderKarsilastir(params) {
     const kodlar = kodlarAl(params.get('kodlar')).slice(0, 6);
+    const kaynak = kaynakAl(params, 'osym');
     const secYil = parseInt(params.get('yil') || '0', 10) || 0;
     const { yillar: tumYillarDb, minYil, maxYil, yilBas, yilSon, yilFiltreli } = getYilRange(params);
 
@@ -797,12 +840,12 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
 
     for (const kod of kodlar) {
       const qp = [kod];
-      const ySql = yilFiltreli ? ' AND y.yil BETWEEN ? AND ?' : '';
-      if (yilFiltreli) qp.push(yilBas, yilSon);
+      let ySql = ' AND ' + kaynakSql(kaynak);
+      if (yilFiltreli) { ySql += ' AND y.yil BETWEEN ? AND ?'; qp.push(yilBas, yilSon); }
       const kadrolar = DB.q(
-        `SELECT k.*, y.yil, y.no, y.ad AS yad FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
+        `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
          WHERE k.id IN (SELECT kadro_id FROM kadro_nitelik WHERE kod = ?) ${ySql}
-         ORDER BY y.yil DESC, y.no DESC, k.taban DESC NULLS LAST`, qp
+         ORDER BY y.yil DESC, y.tarih DESC, y.no DESC, k.taban DESC NULLS LAST`, qp
       );
       const yillik = new Map(), kurum = new Map(), unvan = new Map(), tumTaban = [];
       let tavan = null, kontTop = 0, yerlTop = 0, bosTop = 0;
@@ -981,7 +1024,7 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
                   const b = blok.bilgi;
                   const bk = blok.kadrolar.reduce((s, r) => s + Number(r.kontenjan || 0), 0);
                   return `<details class="yerl-blok kars-yerl" open>
-                    <summary><span class="etiket">${yerlestirmeAdi(b)}</span> <b>${esc(b.yad)}</b> <span class="silik"> · ${blok.kadrolar.length} kadro · ${sayi(bk)} kont.</span></summary>
+                    <summary>${yerlestirmeEtiket(b)} <b>${esc(b.yad)}</b> <span class="silik"> · ${blok.kadrolar.length} kadro · ${sayi(bk)} kont.</span></summary>
                     <div class="tablo-kap"><table class="tablo kars-detay-tablo">
                       <thead><tr><th>Kurum / Ünvan / İl</th><th class="sag">Kont. / Yerl.</th><th class="sag">Taban / Tavan</th><th>Nitelikler</th></tr></thead>
                       <tbody>${blok.kadrolar.map(r => `
@@ -1006,6 +1049,7 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
       html: `
 <h1>Bölüm / Nitelik Karşılaştır</h1>
 <form class="kart filtre" data-route="karsilastir" id="puanForm">
+  ${kaynakSecici(kaynak)}
   <div class="filtre-izgara" style="grid-template-columns:1fr 220px;">
     <div class="alan">
       <span>Karşılaştırılacak bölümler / nitelik kodları <small class="silik">(en fazla 6 adet seçebilirsin)</small></span>
@@ -1038,6 +1082,7 @@ ${bodyHtml}`,
   /* ==================== 6. KESİŞİM / FARK ==================== */
   function renderKesisim(params) {
     const kodlar = kodlarAl(params.get('kodlar')).slice(0, 4);
+    const kaynak = kaynakAl(params, 'osym');
     let secGrup = (params.get('grup') || '').trim();
     const { yillar: tumYillarDb, minYil, maxYil, yilBas, yilSon, yilFiltreli } = getYilRange(params);
     const yilEtiket = yilBas === yilSon ? `${yilBas}` : `${yilBas}–${yilSon}`;
@@ -1047,6 +1092,7 @@ ${bodyHtml}`,
     const tamMask = n > 0 ? (1 << n) - 1 : 0;
     const par = {
       kodlar: kodlar.join(' '),
+      kaynak: kaynak !== 'osym' ? kaynak : '',
       yil_bas: yilBas > minYil ? yilBas : '',
       yil_son: yilSon < maxYil ? yilSon : '',
     };
@@ -1058,13 +1104,13 @@ ${bodyHtml}`,
     } else {
       const inSql = kodlar.map(() => '?').join(',');
       const p = [...kodlar];
-      const yilSql = yilFiltreli ? ' AND y.yil BETWEEN ? AND ?' : '';
-      if (yilFiltreli) p.push(yilBas, yilSon);
+      let yilSql = ' AND ' + kaynakSql(kaynak);
+      if (yilFiltreli) { yilSql += ' AND y.yil BETWEEN ? AND ?'; p.push(yilBas, yilSon); }
 
       const kadrolar = DB.q(
-        `SELECT k.*, y.yil, y.no, y.ad AS yad FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
+        `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
          WHERE k.id IN (SELECT kadro_id FROM kadro_nitelik WHERE kod IN (${inSql})) ${yilSql}
-         ORDER BY y.yil DESC, y.no DESC, k.taban DESC NULLS LAST`, p
+         ORDER BY y.yil DESC, y.tarih DESC, y.no DESC, k.taban DESC NULLS LAST`, p
       );
 
       const gruplarMap = new Map();
@@ -1390,6 +1436,7 @@ ${bodyHtml}`,
 <p class="silik" style="margin-top:-6px;margin-bottom:16px;">2–4 nitelik kodu seç; hangi ilanlarda <b>hepsinin birlikte</b> bulunduğunu, hangilerinde <b>sadece birinin</b> olduğunu ve ikinci bir bölüm okumanın sana gerçekten kaç ekstra kadro kazandıracağını gör.</p>
 
 <form class="kart filtre" data-route="kesisim" id="puanForm">
+  ${kaynakSecici(kaynak)}
   <div class="filtre-izgara" style="grid-template-columns:1fr 220px;">
     <div class="alan">
       <span>Analiz edilecek nitelik kodları <small class="silik">(2 ile 4 arası kod seç)</small></span>
@@ -1423,24 +1470,27 @@ ${bodyHtml}`,
   function renderYerlestirmeler(params) {
     const id = parseInt(params.get('id') || '0', 10) || 0;
     if (!id) {
+      const kaynak = kaynakAl(params, 'osym');
       const liste = DB.q(
-        `SELECT y.*, COUNT(k.id) AS kadro, SUM(k.kontenjan) AS kontenjan, SUM(k.yerlesen) AS yerlesen, SUM(k.bos) AS bos,
+        `SELECT y.*, COUNT(k.id) AS kadro, SUM(COALESCE(k.kontenjan, k.adet, 0)) AS kontenjan, SUM(k.yerlesen) AS yerlesen, SUM(k.bos) AS bos,
                 MIN(k.taban) AS min, MAX(k.tavan) AS max
          FROM yerlestirme y LEFT JOIN kadro k ON k.yerlestirme_id = y.id
-         GROUP BY y.id ORDER BY y.yil DESC, y.no DESC`
+         WHERE ${kaynakSql(kaynak)}
+         GROUP BY y.id ORDER BY y.yil DESC, y.tarih DESC, y.no DESC`
       );
       return {
         title: 'Yerleştirmeler',
         nav: 'yerlestirmeler',
         html: `
-<h1>Tüm yerleştirmeler</h1>
-<input type="search" class="tablo-filtre" placeholder="Yerleştirme ara (örn. sağlık, 2024)…" data-hedef="tbody tr">
+<h1>Tüm yerleştirmeler &amp; ilanlar</h1>
+<form data-route="yerlestirmeler" style="margin-bottom:10px;">${kaynakSecici(kaynak)}</form>
+<input type="search" class="tablo-filtre" placeholder="Yerleştirme veya kurum ara (örn. sağlık, 2026, tarım)…" data-hedef="tbody tr">
 <div class="tablo-kap"><table class="tablo">
-  <thead><tr><th>Yerleştirme</th><th>Ad</th><th class="sag">Kadro</th><th class="sag">Kontenjan</th><th class="sag">Yerleşen</th><th class="sag">Boş kalan</th><th class="sag">En düşük taban</th><th class="sag">En yüksek tavan</th></tr></thead>
+  <thead><tr><th>Yerleştirme / Tür</th><th>Ad</th><th class="sag">Kadro</th><th class="sag">Kontenjan</th><th class="sag">Yerleşen</th><th class="sag">Boş kalan</th><th class="sag">En düşük taban</th><th class="sag">En yüksek tavan</th></tr></thead>
   <tbody>
   ${liste.map(y => `
     <tr class="tik" data-href="${hashUrl('yerlestirmeler', { id: y.id })}">
-      <td><span class="etiket">${yerlestirmeAdi(y)}</span></td>
+      <td>${yerlestirmeEtiket(y)}</td>
       <td>${esc(y.ad)}</td>
       <td class="sag">${sayi(y.kadro)}</td>
       <td class="sag">${sayi(y.kontenjan)}</td>
@@ -1562,8 +1612,9 @@ ${bodyHtml}`,
       title: yerlestirmeAdi(y),
       nav: 'yerlestirmeler',
       html: `
-<a href="#/yerlestirmeler" class="geri">← Tüm yerleştirmeler</a>
-<h1>${yerlestirmeAdi(y)} <small class="silik">${esc(y.ad)}</small></h1>
+<a href="${hashUrl('yerlestirmeler', (y.kaynak || 'osym') === 'aciktan' ? { kaynak: 'aciktan' } : {})}" class="geri">← Tüm yerleştirmeler</a>
+<h1>${yerlestirmeEtiket(y)} ${esc(y.ad)}</h1>
+${y.url ? `<p style="margin:-6px 0 12px;"><a href="${esc(y.url)}" target="_blank" rel="noopener">Kariyer Kapısı orijinal ilan sayfasını aç ↗</a></p>` : ''}
 
 <div class="izgara">
   <div class="kart mini" style="border-color:var(--ana);background:var(--ana-2);">
@@ -1721,7 +1772,7 @@ ${bodyHtml}`,
   function renderKadro(params) {
     const id = parseInt(params.get('id') || '0', 10) || 0;
     const k = DB.q(
-      'SELECT k.*, y.yil, y.no, y.ad AS yad FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id WHERE k.id = ?',
+      'SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih, y.url FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id WHERE k.id = ?',
       [id]
     )[0];
     if (!k) {
@@ -1779,11 +1830,11 @@ ${bodyHtml}`,
 <a href="javascript:history.back()" class="geri">← Geri</a>
 <section class="kart baslik-kart">
   <div>
-    <span class="etiket">${yerlestirmeAdi(k)} · ${esc(k.yad)}</span>
+    ${yerlestirmeEtiket(k)} <span class="silik">${esc(k.yad)}</span>
     <h1>${esc(k.unvan)}</h1>
     <p class="buyuk-metin">${esc(k.kurum)}</p>
     <p class="silik">${esc(meta)}</p>
-    <p class="silik">ÖSYM program kodu: <b>${esc(k.kod)}</b></p>
+    <p class="silik">Kadro kodu: <b>${esc(k.kod)}</b>${k.url ? ` · <a href="${esc(k.url)}" target="_blank" rel="noopener">Kariyer Kapısı ilanına git ↗</a>` : ''}</p>
   </div>
   <div class="istat-satir kucuk dikey">
     <div class="istat"><b>${sayi(k.kontenjan ?? k.adet)}</b><span>kontenjan</span></div>
