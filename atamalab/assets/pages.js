@@ -281,6 +281,7 @@ ${sonAciktan.length ? `
       sonucHtml = `<div class="uyari">En az bir ${esc(D.ad)} öğrenim nitelik kodu (${D.hane}xxx) gir ya da "herhangi" seçeneğini aç.</div>`;
     } else {
       sonucHtml = `
+      ${aciktanBilgiNotu(kaynak, true)}
       <div class="sekme-bar">
         <a class="${mod === 'normal' ? 'aktif' : ''}" href="${esc(hashUrl('puan', { ...par, mod: '', s: '' }))}">✅ Puanımın yettiği kadrolar</a>
         ${puanVal !== null ? `<a class="${mod === 'ust' ? 'aktif' : ''}" href="${esc(hashUrl('puan', { ...par, mod: 'ust', s: '' }))}">🔥 Kıl payı kaçanlar (+3 puana kadar)</a>` : ''}
@@ -549,23 +550,26 @@ ${sonucHtml}`,
       }
       if (sonYil !== null) detayBloklar += '</details>';
 
+      const osymTag = kaynak !== 'osym' ? ' <span class="osym-etiket" title="Yalnızca ÖSYM merkezi yerleştirme verileri">ÖSYM</span>' : '';
+
       bodyHtml = `
+      ${aciktanBilgiNotu(kaynak)}
       <div class="istat-satir kucuk">
         <div class="istat"><b>${sayi(kadrolar.length)}</b><span>kadro (${yerl.size} yerleştirmede)</span></div>
         <div class="istat"><b>${sayi(topKont)}</b><span>toplam kontenjan</span></div>
-        <div class="istat"><b>${sayi(topYerl)}</b><span>yerleşen</span></div>
+        <div class="istat"><b>${sayi(topYerl)}</b><span>yerleşen${osymTag}</span></div>
         <div class="istat"><b>${sayi(kurum.size)}</b><span>farklı kurum</span></div>
       </div>
 
       <section class="kart">
-        <h2>Yıllara göre puanlar</h2>
+        <h2>Yıllara göre puanlar${kaynak !== 'osym' ? ' <small class="silik">(Yalnızca ÖSYM merkezi)</small>' : ''}</h2>
         ${svgGrafik(grafik)}
       </section>
 
       <section class="kart">
         <h2>Yıl yıl özet <small class="silik">— ${esc(kisaBaslik)}</small></h2>
         <div class="tablo-kap"><table class="tablo">
-          <thead><tr><th>Atama yılı</th><th>Yerleştirmeler</th><th class="sag">Kadro</th><th class="sag">Kontenjan</th><th class="sag">Yerleşen</th><th class="sag">Boş kalan</th><th class="sag">En düşük taban</th><th class="sag">Ortanca taban</th><th class="sag">Ortalama taban</th><th class="sag">En yüksek tavan</th></tr></thead>
+          <thead><tr><th>Atama yılı</th><th>Yerleştirmeler</th><th class="sag">Kadro</th><th class="sag">Kontenjan</th><th class="sag">Yerleşen${osymTag}</th><th class="sag">Boş kalan</th><th class="sag">En düşük taban${osymTag}</th><th class="sag">Ortanca taban${osymTag}</th><th class="sag">Ortalama taban${osymTag}</th><th class="sag">En yüksek tavan${osymTag}</th></tr></thead>
           <tbody>
           ${tumYillar.map(y => {
             const Y = yillik.get(y);
@@ -730,6 +734,7 @@ ${bodyHtml}`,
 
     const maxBar = liste.length ? Math.max(1, ...liste.map(r => Number(sirala === 'yerlesen' ? r.yerlesen : r.kontenjan) || 0)) : 1;
     const madalya = ['🥇 #1', '🥈 #2', '🥉 #3'];
+    const osymTag = kaynak !== 'osym' ? ' <span class="osym-etiket" title="Yalnızca ÖSYM merkezi yerleştirme verileri">ÖSYM</span>' : '';
 
     return {
       title: 'En Çok Atanan Bölümler',
@@ -777,6 +782,7 @@ ${bodyHtml}`,
   </div>
 </form>
 
+${aciktanBilgiNotu(kaynak)}
 ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu bulunamadı.</div>' : `
   ${liste.length >= 3 && ara === '' ? `<section class="podyum">${[0, 1, 2].map(i => {
     const r = liste[i], D = DUZEYLER[r.duzey];
@@ -796,7 +802,7 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
 
   <p class="silik">${liste.length} nitelik kodu listeleniyor (${yilBas === yilSon ? `${yilBas} yılı` : `${yilBas}–${yilSon} arası`}). Satıra tıklayarak o bölümün tüm ilanlarını ve yıllara göre taban puanlarını görebilirsin.</p>
   <div class="tablo-kap"><table class="tablo">
-    <thead><tr><th>#</th><th>Açıköğretim</th><th>Kod</th><th>Bölüm Adı / Öğrenim Koşulu</th><th>Düzey</th><th class="sag">Kontenjan</th><th class="sag">Kadro / İlan</th><th class="sag">Atanan (Yerleşen)</th><th class="sag">En Düşük Taban</th><th class="sag">Ortalama Taban</th><th class="sag">En Yüksek Tavan</th></tr></thead>
+    <thead><tr><th>#</th><th>Açıköğretim</th><th>Kod</th><th>Bölüm Adı / Öğrenim Koşulu</th><th>Düzey</th><th class="sag">Kontenjan</th><th class="sag">Kadro / İlan</th><th class="sag">Atanan (Yerleşen)${osymTag}</th><th class="sag">En Düşük Taban${osymTag}</th><th class="sag">Ortalama Taban${osymTag}</th><th class="sag">En Yüksek Tavan${osymTag}</th></tr></thead>
     <tbody>
     ${liste.map((r, i) => {
       const D = DUZEYLER[r.duzey];
@@ -927,6 +933,7 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
         2020–2026 yılları arasındaki kontenjan, yerleşen, taban/tavan puanları ve en çok alım yapan kurumları yan yana görebilirsin.</div>`;
     } else {
       bodyHtml = `
+      ${aciktanBilgiNotu(kaynak)}
       ${veri.length === 1 ? '<div class="uyari">Yan yana karşılaştırma için yukarıdan en az bir bölüm/nitelik kodu daha ekleyebilirsin.</div>' : ''}
 
       <section class="kars-izgara">
@@ -1346,6 +1353,7 @@ ${bodyHtml}`,
       }
 
       bodyHtml = `
+      ${aciktanBilgiNotu(kaynak)}
       ${tavsiyeHtml}
       <section class="kars-izgara">
         ${kodlar.map((kod, i) => {
@@ -1488,6 +1496,7 @@ ${bodyHtml}`,
         html: `
 <h1>Tüm yerleştirmeler &amp; ilanlar</h1>
 <form data-route="yerlestirmeler" style="margin-bottom:10px;">${kaynakSecici(kaynak)}</form>
+${aciktanBilgiNotu(kaynak)}
 <input type="search" class="tablo-filtre" placeholder="Yerleştirme veya kurum ara (örn. sağlık, 2026, tarım)…" data-hedef="tbody tr">
 <div class="tablo-kap"><table class="tablo">
   <thead><tr><th>Yerleştirme / Tür</th><th>Ad</th><th class="sag">Kadro</th><th class="sag">Kontenjan</th><th class="sag">Yerleşen</th><th class="sag">Boş kalan</th><th class="sag">En düşük taban</th><th class="sag">En yüksek tavan</th></tr></thead>
@@ -1619,6 +1628,7 @@ ${bodyHtml}`,
 <a href="${hashUrl('yerlestirmeler', (y.kaynak || 'osym') === 'aciktan' ? { kaynak: 'aciktan' } : {})}" class="geri">← Tüm yerleştirmeler</a>
 <h1>${yerlestirmeEtiket(y)} ${esc(y.ad)}</h1>
 ${y.url ? `<p style="margin:-6px 0 12px;"><a href="${esc(y.url)}" target="_blank" rel="noopener">Kariyer Kapısı orijinal ilan sayfasını aç ↗</a></p>` : ''}
+${aciktanBilgiNotu(y.kaynak || 'osym')}
 
 <div class="izgara">
   <div class="kart mini" style="border-color:var(--ana);background:var(--ana-2);">

@@ -110,6 +110,19 @@ function yerlestirmeEtiket(r) {
   return `<span class="${cls}">${esc(yerlestirmeAdi(r))}</span>`;
 }
 
+function aciktanBilgiNotu(kaynak, puanSayfasi = false) {
+  if (kaynak === 'osym') return '';
+  let metin;
+  if (kaynak === 'aciktan') {
+    metin = 'Kariyer Kapısı (<b>açıktan</b>) alımlarının yerleşen ve taban/tavan puan sonuçları merkezi olarak yayımlanmadığı için puan ve yerleşen sütunları boş (<b>—</b>) görünür; yalnızca <b>kontenjan, kadro, kurum, il ve nitelik</b> verileri gösterilir.';
+  } else if (puanSayfasi) {
+    metin = 'Taban/tavan puanlar ve yerleşen sayıları yalnızca <b>ÖSYM merkezi yerleştirmelerine</b> aittir. Kariyer Kapısı (<b>açıktan</b>) alımlarının taban puan sonuçları bilinmediği için puana göre elenmeden nitelik eşleşmesiyle listelenir.';
+  } else {
+    metin = 'Taban/tavan puanlar, grafikler ve yerleşen sayıları yalnızca <b>ÖSYM merkezi yerleştirmelerine</b> aittir. Kariyer Kapısı (<b>açıktan</b>) alımlarının sonuçları bilinmediği için puan ortalamalarına dahil edilmez; <b>kontenjan ve kadro</b> sayılarına dahildir.';
+  }
+  return `<div class="bilgi-notu"><span class="bilgi-ikon" aria-hidden="true">i</span><div>${metin}</div></div>`;
+}
+
 function kisaBolum(a) {
   return String(a || '')
     .replace(/\s*(?:önlisans|lisans)\s+program(?:ı|ları)(?:nın birinden|ndan)\s+mezun\s+olmak\.?$/iu, '')
