@@ -22,7 +22,25 @@
 </head>
 <body>
   <svg id="clip-paths" width="0" height="0" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g></g></svg>
+  <div class="yt-bg" id="yt-bg" aria-hidden="true">
+    <div id="yt-player"></div>
+  </div>
+  <div class="yt-bg-karartma" aria-hidden="true"></div>
   <div class="arka-isik" aria-hidden="true"></div>
+
+  <!-- SOL ÜST SES & ŞARKI KONTROLÜ -->
+  <div class="ses-kontrol" id="ses-kontrol" aria-label="Arka plan ses ve şarkı kontrolü">
+    <button type="button" class="ses-btn" id="ses-btn" title="Sesi aç / kapat" aria-label="Sesi aç veya kapat">
+      <svg class="ikon-kapali" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      <svg class="ikon-acik" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+    </button>
+    <input type="range" class="ses-slider" id="ses-slider" min="0" max="100" value="33" aria-label="Ses seviyesi">
+    <span class="ses-yuzde" id="ses-yuzde">Sessiz</span>
+    <span class="ses-ayirici" aria-hidden="true"></span>
+    <button type="button" class="ses-btn random-btn" id="random-btn" title="Rastgele şarkı çal" aria-label="Rastgele şarkı çal">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+    </button>
+  </div>
 
   <div id="page" class="kapsayici">
     <!-- SOL SABİT PROFİL SÜTUNU -->
@@ -194,5 +212,239 @@
   <script src="js/dynamics.js"></script>
   <script src="js/tinycolor.js"></script>
   <script src="js/mv.es5.js"></script>
+  <script>
+    (function () {
+      // Şarkı listesi — yeni şarkı eklemek için { id: 'YOUTUBE_ID', baslangic: SANIYE } satırı ekle
+      var SARKILAR = [
+        { id: 'VynjIlqKcM0', baslangic: 26 }, // 0:26
+        { id: '0THu1FExdek', baslangic: 82 }, // 1:22
+        { id: 'C-CQwqSUw9M', baslangic: 23 }, // 0:23
+        { id: '81LJJFASh-I', baslangic: 55 }, // 0:55
+        { id: 'zU2_jPxz9q4', baslangic: 58 },  // 0:58
+        { id: 'mQWlajA4ys0', baslangic: 135 }  // 2:15
+      ];
+
+      var aktifIndex = 0;
+      var bozuklar = {};
+      var player = null;
+      var sesAcik = false;
+      var manuelSecim = false;
+      var sonSes = 33;
+      var bgEl = document.getElementById('yt-bg');
+      var kontrolEl = document.getElementById('ses-kontrol');
+      var btnEl = document.getElementById('ses-btn');
+      var randomBtnEl = document.getElementById('random-btn');
+      var sliderEl = document.getElementById('ses-slider');
+      var yuzdeEl = document.getElementById('ses-yuzde');
+
+      function uiGuncelle() {
+        if (!kontrolEl) return;
+        kontrolEl.classList.toggle('ses-acik', sesAcik && sonSes > 0);
+        if (sliderEl) sliderEl.value = sesAcik ? sonSes : 0;
+        if (yuzdeEl) yuzdeEl.textContent = (sesAcik && sonSes > 0) ? ('%' + sonSes) : 'Sessiz';
+      }
+
+      function sesiUygula(acik, seviye) {
+        if (typeof seviye === 'number') {
+          sonSes = Math.max(0, Math.min(100, Math.round(seviye)));
+        }
+        sesAcik = acik && sonSes > 0;
+        if (player) {
+          try {
+            if (sesAcik) {
+              player.unMute();
+              player.setVolume(sonSes);
+              player.playVideo();
+            } else {
+              player.mute();
+            }
+          } catch (e) {}
+        }
+        uiGuncelle();
+      }
+
+      function rastgeleSarkiCal() {
+        if (!player || !SARKILAR.length) return;
+        var adaylar = [];
+        for (var i = 0; i < SARKILAR.length; i++) {
+          if (!bozuklar[i] && i !== aktifIndex) adaylar.push(i);
+        }
+        if (!adaylar.length) {
+          for (var j = 0; j < SARKILAR.length; j++) {
+            if (!bozuklar[j]) adaylar.push(j);
+          }
+        }
+        if (!adaylar.length) return;
+
+        aktifIndex = adaylar[Math.floor(Math.random() * adaylar.length)];
+        var sarki = SARKILAR[aktifIndex];
+        if (bgEl) bgEl.classList.remove('hazir');
+        try {
+          player.loadVideoById({
+            videoId: sarki.id,
+            startSeconds: sarki.baslangic
+          });
+          if (!sesAcik && !manuelSecim) {
+            sesAcik = true;
+            if (sonSes <= 0) sonSes = 33;
+            player.unMute();
+            player.setVolume(sonSes);
+            uiGuncelle();
+          } else if (sesAcik) {
+            player.unMute();
+            player.setVolume(sonSes);
+          }
+        } catch (err) {}
+      }
+
+      function etkilesimleAc(e) {
+        if (kontrolEl && e && e.target && kontrolEl.contains(e.target)) return;
+        if (manuelSecim || sesAcik || !player) return;
+        dinleyicileriKaldir();
+        sesiUygula(true, sonSes > 0 ? sonSes : 33);
+      }
+
+      // Sadece tarayıcıların gerçek kullanıcı etkileşimi saydığı olaylar (scroll/wheel pause-play döngüsü yaratmaz)
+      var olaylar = ['pointerdown', 'click', 'touchstart', 'keydown'];
+      function dinleyicileriKaldir() {
+        olaylar.forEach(function (ev) {
+          window.removeEventListener(ev, etkilesimleAc);
+        });
+      }
+      olaylar.forEach(function (ev) {
+        window.addEventListener(ev, etkilesimleAc, { passive: true });
+      });
+
+      if (btnEl) {
+        btnEl.addEventListener('click', function (e) {
+          e.stopPropagation();
+          manuelSecim = true;
+          dinleyicileriKaldir();
+          if (sesAcik) {
+            sesiUygula(false);
+          } else {
+            sesiUygula(true, sonSes > 0 ? sonSes : 33);
+          }
+        });
+      }
+
+      if (randomBtnEl) {
+        randomBtnEl.addEventListener('click', function (e) {
+          e.stopPropagation();
+          dinleyicileriKaldir();
+          rastgeleSarkiCal();
+        });
+      }
+
+      if (sliderEl) {
+        sliderEl.addEventListener('input', function (e) {
+          e.stopPropagation();
+          manuelSecim = true;
+          dinleyicileriKaldir();
+          var val = parseInt(sliderEl.value, 10) || 0;
+          if (val === 0) {
+            sesiUygula(false, 0);
+          } else {
+            sesiUygula(true, val);
+          }
+        });
+        sliderEl.addEventListener('pointerdown', function (e) {
+          e.stopPropagation();
+          manuelSecim = true;
+          dinleyicileriKaldir();
+        });
+      }
+
+      uiGuncelle();
+
+      window.onYouTubeIframeAPIReady = function () {
+        var ilk = SARKILAR[aktifIndex];
+        player = new YT.Player('yt-player', {
+          videoId: ilk.id,
+          playerVars: {
+            autoplay: 1,
+            mute: 0,
+            start: ilk.baslangic,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            modestbranding: 1,
+            rel: 0,
+            iv_load_policy: 3,
+            playsinline: 1,
+            origin: window.location.origin
+          },
+          events: {
+            onReady: function (e) {
+              try {
+                e.target.setVolume(sonSes);
+                e.target.unMute();
+                e.target.seekTo(ilk.baslangic, true);
+                e.target.playVideo();
+              } catch (err) {}
+
+              setTimeout(function () {
+                if (manuelSecim) return;
+                var durum = -1;
+                var sessizMi = true;
+                try {
+                  durum = e.target.getPlayerState();
+                  sessizMi = e.target.isMuted();
+                } catch (err) {}
+
+                if (durum === YT.PlayerState.PLAYING && !sessizMi) {
+                  sesAcik = true;
+                  uiGuncelle();
+                  dinleyicileriKaldir();
+                  if (bgEl) bgEl.classList.add('hazir');
+                } else {
+                  try {
+                    e.target.mute();
+                    e.target.playVideo();
+                  } catch (err) {}
+                  sesAcik = false;
+                  uiGuncelle();
+                  setTimeout(function () {
+                    if (bgEl) bgEl.classList.add('hazir');
+                  }, 300);
+                }
+              }, 500);
+            },
+            onStateChange: function (e) {
+              if (e.data === YT.PlayerState.PLAYING) {
+                setTimeout(function () {
+                  if (bgEl) bgEl.classList.add('hazir');
+                }, 220);
+                try {
+                  if (!e.target.isMuted()) {
+                    sesAcik = true;
+                    uiGuncelle();
+                    dinleyicileriKaldir();
+                  }
+                } catch (err) {}
+              } else if (e.data === YT.PlayerState.ENDED) {
+                var s = SARKILAR[aktifIndex];
+                e.target.seekTo(s.baslangic, true);
+                e.target.playVideo();
+              }
+            },
+            onError: function (e) {
+              // Video gömme (embed) kısıtlıysa veya oynatılamıyorsa bozuk olarak işaretle ve sıradaki sağlam şarkıya geç
+              var hatali = SARKILAR[aktifIndex];
+              if (hatali && window.console) {
+                console.warn('YouTube video oynatılamadı (kod ' + e.data + '):', hatali.id);
+              }
+              bozuklar[aktifIndex] = true;
+              rastgeleSarkiCal();
+            }
+          }
+        });
+      };
+
+      var tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(tag);
+    })();
+  </script>
 </body>
 </html>
