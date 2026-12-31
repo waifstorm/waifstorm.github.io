@@ -193,33 +193,29 @@ function createMasksWithStripes(count, box) {
 
 function cloneAndStripeElement(element, clipPathName, parent) {
   var el = element.cloneNode(true);
-  var box = element.getBoundingClientRect();
+  var rect = element.getBoundingClientRect();
   var parentBox = parent.getBoundingClientRect();
-  box = {
-    top: box.top - parentBox.top,
-    left: box.left - parentBox.left,
-    width: box.width,
-    height: box.height
-  };
+  var isLogo = element.id === 'header-logo';
   var style = window.getComputedStyle(element);
 
   dynamics.css(el, {
-    position: 'absolute',
-    left: Math.round(box.left + window.scrollX),
-    top: Math.round(box.top + window.scrollY),
-    width: Math.ceil(box.width),
-    height: Math.ceil(box.height),
+    position: isLogo ? 'fixed' : 'absolute',
+    left: Math.round(isLogo ? rect.left : (rect.left - parentBox.left)),
+    top: Math.round(isLogo ? rect.top : (rect.top - parentBox.top)),
+    width: Math.ceil(rect.width),
+    height: Math.ceil(rect.height),
     display: 'none',
     pointerEvents: 'none',
-    background: '#101214',
+    zIndex: 45,
+    background: isLogo ? 'transparent' : '#090b10',
     fontSize: style.fontSize,
     fontFamily: style.fontFamily,
     color: style.color,
     textDecoration: style.textDecoration
   });
   parent.appendChild(el);
-  el.style['-webkit-clip-path'] = 'url(/#' + clipPathName + ')';
-  el.style['clip-path'] = 'url(/#' + clipPathName + ')';
+  el.style['-webkit-clip-path'] = 'url(#' + clipPathName + ')';
+  el.style['clip-path'] = 'url(#' + clipPathName + ')';
 
   return el;
 }
@@ -415,7 +411,7 @@ function showContent() {
 // page
 (function () {
   var pageStripesEl = document.querySelector('#page-stripes');
-  var linkEls = document.querySelectorAll('a:not(.atamalab-kart)');
+  var linkEls = [];
 
   function animateCrazyLogo() {
     var el = document.querySelector('#header-logo');
@@ -471,10 +467,10 @@ function showContent() {
     dynamics.setTimeout(function () {
       animateCrazyLogo();
       logoAnimationLoop();
-    }, 100 + Math.random() * 5000);
+    }, 1500 + Math.random() * 1000);
   };
 
-  dynamics.setTimeout(logoAnimationLoop, 4000);
+  dynamics.setTimeout(logoAnimationLoop, 3200);
   document.querySelector('#header-logo').addEventListener('mouseover', animateCrazyLogo);
 
   function handleMouseOver(e) {
