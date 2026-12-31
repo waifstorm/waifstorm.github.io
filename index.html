@@ -216,6 +216,7 @@
     (function () {
       // Şarkı listesi — yeni şarkı eklemek için { id: 'YOUTUBE_ID', baslangic: SANIYE } satırı ekle
       var SARKILAR = [
+        { id: 'p4bZ6RIW5ms', baslangic: 0 },   // 0:00 (Varsayılan açılış)
         { id: 'VynjIlqKcM0', baslangic: 26 },  // 0:26
         { id: '0THu1FExdek', baslangic: 82 },  // 1:22
         { id: 'C-CQwqSUw9M', baslangic: 23 },  // 0:23
@@ -225,7 +226,6 @@
         { id: '4-6En3bf5TY', baslangic: 68 },  // 1:08
         { id: 'ZBhuGP6__qI', baslangic: 50 },  // 0:50
         { id: 'WgoVgSOuReY', baslangic: 55 },  // 0:55
-        { id: 'p4bZ6RIW5ms', baslangic: 0 },   // 0:00
         { id: '8alCNUrs4_A', baslangic: 23 },  // 0:23
         { id: 'VmtrtoyXiIg', baslangic: 9 },   // 0:09
         { id: 'a5SBkq0-T04', baslangic: 18 },  // 0:18
@@ -440,9 +440,7 @@
                   }
                 } catch (err) {}
               } else if (e.data === YT.PlayerState.ENDED) {
-                var s = SARKILAR[aktifIndex];
-                e.target.seekTo(s.baslangic, true);
-                e.target.playVideo();
+                rastgeleSarkiCal();
               }
             },
             onError: function (e) {
