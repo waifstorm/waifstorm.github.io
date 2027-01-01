@@ -44,7 +44,7 @@ const Pages = (() => {
        FROM yerlestirme y LEFT JOIN kadro k ON k.yerlestirme_id = y.id WHERE y.kaynak = 'osym'`
     )[0];
     const acikOzet = DB.q(
-      `SELECT COUNT(DISTINCT y.id) AS ilan, COUNT(k.id) AS kadro, SUM(k.kontenjan) AS kontenjan
+      `SELECT COUNT(DISTINCT y.id) AS ilan, COUNT(k.id) AS kadro, SUM(k.kontenjan) AS kontenjan, MIN(y.yil) AS ilk, MAX(y.yil) AS son
        FROM yerlestirme y LEFT JOIN kadro k ON k.yerlestirme_id = y.id WHERE y.kaynak = 'aciktan'`
     )[0];
     const sonlar = DB.q(
@@ -99,7 +99,7 @@ const Pages = (() => {
     <div class="istat"><b>${sayi(ozet.kadro)}</b><span>ÖSYM kadro</span></div>
     <div class="istat"><b>${sayi(ozet.kontenjan)}</b><span>ÖSYM kontenjan</span></div>
     <div class="istat"><b>${sayi(acikOzet.ilan)}</b><span>Kariyer Kapısı açıktan ilan</span></div>
-    <div class="istat"><b>${sayi(acikOzet.kontenjan)}</b><span>Açıktan kontenjan (2021–2026)</span></div>
+    <div class="istat"><b>${sayi(acikOzet.kontenjan)}</b><span>Açıktan kontenjan (${esc(acikOzet.ilk || 2021)}–${esc(acikOzet.son || 2026)})</span></div>
   </div>
 </section>
 
@@ -152,13 +152,13 @@ const Pages = (() => {
 ${sonAciktan.length ? `
 <section>
   <div style="display:flex;justify-content:space-between;align-items:baseline;">
-    <h2>Son Kariyer Kapısı açıktan alımları (2021–2026)</h2>
+    <h2>Son Kariyer Kapısı açıktan alımları (${esc(acikOzet.ilk || 2021)}–${esc(acikOzet.son || 2026)})</h2>
     <a href="${hashUrl('yerlestirmeler', { kaynak: 'aciktan' })}" class="silik" style="font-size:.9rem;">Tümünü gör (${sayi(acikOzet.ilan)}) →</a>
   </div>
   <div class="izgara">
     ${sonAciktan.map(y => `
       <a class="kart mini" href="${hashUrl('yerlestirmeler', { id: y.id })}">
-        ${yerlestirmeEtiket(y)}
+        <div>${yerlestirmeEtiket(y)}${basvuruDurumRozet(y)}</div>
         <b>${esc(strimwidth(y.ad, 90))}</b>
         <span class="silik">${sayi(y.kadro)} kadro · ${sayi(y.kontenjan)} kontenjan</span>
       </a>
@@ -250,7 +250,7 @@ ${sonAciktan.length ? `
          WHERE ${where} GROUP BY y.yil ORDER BY y.yil DESC`, p
       );
       sonuc = DB.q(
-        `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih
+        `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih, y.bitis_tarih, y.ekleyen
          FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
          WHERE ${where} ORDER BY ${order} LIMIT ${limit} OFFSET ${(sayfa - 1) * limit}`, p
       );
@@ -306,7 +306,7 @@ ${sonAciktan.length ? `
               const ek = String(r.nitelikler || '').split(/\s+/).filter(k => k && k[0] !== D.hane && !kodSet.has(k));
               const fark = (puanVal !== null && r.taban != null) ? puanVal - Number(r.taban) : null;
               return `<tr class="tik" data-href="${hashUrl('kadro', { id: r.id })}">
-                <td>${yerlestirmeEtiket(r)}</td>
+                <td>${yerlestirmeEtiket(r)}${r.bitis_tarih ? `<div style="margin-top:4px;">${basvuruDurumRozet(r)}</div>` : ''}</td>
                 <td>${esc(r.kurum)}${r.istihdam ? `<br><small class="silik">${esc(r.istihdam)}</small>` : ''}</td>
                 <td><b>${esc(r.unvan)}</b></td>
                 <td>${esc(r.il)}${r.ilce ? `<br><small class="silik">${esc(r.ilce)}</small>` : ''}</td>
@@ -426,7 +426,7 @@ ${sonucHtml}`,
         p.push(...kodlar, duzey);
         if (yilFiltreli) p.push(yilBas, yilSon);
         kadrolar = DB.q(
-          `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
+          `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih, y.bitis_tarih, y.ekleyen FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
            WHERE k.id IN (
              SELECT kn.kadro_id FROM kadro_nitelik kn JOIN kadro k2 ON k2.id = kn.kadro_id
              WHERE EXISTS (SELECT 1 FROM nitelik_alan na WHERE na.yerlestirme_id = k2.yerlestirme_id AND na.nitelik_kod = kn.kod AND na.alan_kod = ?)
@@ -439,7 +439,7 @@ ${sonucHtml}`,
         const p = [...kodlar];
         if (yilFiltreli) p.push(yilBas, yilSon);
         kadrolar = DB.q(
-          `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
+          `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih, y.bitis_tarih, y.ekleyen FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
            WHERE k.id IN (SELECT kadro_id FROM kadro_nitelik WHERE kod IN (${inSql})) ${ySql}
            ORDER BY y.yil DESC, y.tarih DESC, y.no DESC, k.taban DESC NULLS LAST`, p
         );
@@ -527,7 +527,7 @@ ${sonucHtml}`,
         detayBloklar += `
         <details class="kart yerl-blok" open>
           <summary>
-            ${yerlestirmeEtiket(b)} <b>${esc(b.yad)}</b>
+            ${yerlestirmeEtiket(b)}${basvuruDurumRozet(b)} <b>${esc(b.yad)}</b>
             <span class="silik"> · ${blok.kadrolar.length} kadro · ${sayi(blokKont)} kontenjan</span>
           </summary>
           <div class="tablo-kap"><table class="tablo">
@@ -853,7 +853,7 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
       let ySql = ' AND ' + kaynakSql(kaynak);
       if (yilFiltreli) { ySql += ' AND y.yil BETWEEN ? AND ?'; qp.push(yilBas, yilSon); }
       const kadrolar = DB.q(
-        `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
+        `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih, y.bitis_tarih, y.ekleyen FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
          WHERE k.id IN (SELECT kadro_id FROM kadro_nitelik WHERE kod = ?) ${ySql}
          ORDER BY y.yil DESC, y.tarih DESC, y.no DESC, k.taban DESC NULLS LAST`, qp
       );
@@ -1035,7 +1035,7 @@ ${!liste.length ? '<div class="bos-durum">Bu kriterlere uyan nitelik kodu buluna
                   const b = blok.bilgi;
                   const bk = blok.kadrolar.reduce((s, r) => s + Number(r.kontenjan || 0), 0);
                   return `<details class="yerl-blok kars-yerl" open>
-                    <summary>${yerlestirmeEtiket(b)} <b>${esc(b.yad)}</b> <span class="silik"> · ${blok.kadrolar.length} kadro · ${sayi(bk)} kont.</span></summary>
+                    <summary>${yerlestirmeEtiket(b)}${basvuruDurumRozet(b)} <b>${esc(b.yad)}</b> <span class="silik"> · ${blok.kadrolar.length} kadro · ${sayi(bk)} kont.</span></summary>
                     <div class="tablo-kap"><table class="tablo kars-detay-tablo">
                       <thead><tr><th>Kurum / Ünvan / İl</th><th class="sag">Kont. / Yerl.</th><th class="sag">Taban / Tavan</th><th>Nitelikler</th></tr></thead>
                       <tbody>${blok.kadrolar.map(r => `
@@ -1119,7 +1119,7 @@ ${bodyHtml}`,
       if (yilFiltreli) { yilSql += ' AND y.yil BETWEEN ? AND ?'; p.push(yilBas, yilSon); }
 
       const kadrolar = DB.q(
-        `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
+        `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih, y.bitis_tarih, y.ekleyen FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
          WHERE k.id IN (SELECT kadro_id FROM kadro_nitelik WHERE kod IN (${inSql})) ${yilSql}
          ORDER BY y.yil DESC, y.tarih DESC, y.no DESC, k.taban DESC NULLS LAST`, p
       );
@@ -1325,7 +1325,7 @@ ${bodyHtml}`,
           }
           const bk = blok.kadrolar.reduce((s, r) => s + Number(r.kontenjan || 0), 0);
           bloklar += `<details class="kart yerl-blok" open>
-            <summary><span class="etiket">${yerlestirmeAdi(b)}</span> <b>${esc(b.yad)}</b> <span class="silik"> · ${blok.kadrolar.length} kadro · ${sayi(bk)} kontenjan</span></summary>
+            <summary>${yerlestirmeEtiket(b)}${basvuruDurumRozet(b)} <b>${esc(b.yad)}</b> <span class="silik"> · ${blok.kadrolar.length} kadro · ${sayi(bk)} kontenjan</span></summary>
             <div class="tablo-kap"><table class="tablo">
               <thead><tr><th>Kurum</th><th>Ünvan</th><th>İl / İlçe</th><th class="sag">Kont.</th><th class="sag">Yerleşen</th><th class="sag">Taban</th><th class="sag">Tavan</th><th>Nitelikler</th></tr></thead>
               <tbody>${blok.kadrolar.map(r => {
@@ -1792,7 +1792,7 @@ ${aciktanBilgiNotu(y.kaynak || 'osym')}
   function renderKadro(params) {
     const id = parseInt(params.get('id') || '0', 10) || 0;
     const k = DB.q(
-      'SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih, y.url FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id WHERE k.id = ?',
+      'SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih, y.bitis_tarih, y.ekleyen, y.url FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id WHERE k.id = ?',
       [id]
     )[0];
     if (!k) {
@@ -1806,7 +1806,7 @@ ${aciktanBilgiNotu(y.kaynak || 'osym')}
     }
 
     const gecmis = DB.q(
-      `SELECT k.*, y.yil, y.no, y.ad AS yad FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
+      `SELECT k.*, y.yil, y.no, y.ad AS yad, y.kaynak, y.tarih, y.bitis_tarih, y.ekleyen FROM kadro k JOIN yerlestirme y ON y.id = k.yerlestirme_id
        WHERE k.kurum = ? AND k.unvan = ? AND k.duzey IS ?
        ORDER BY y.yil DESC, y.no DESC, (k.il = ?) DESC, k.taban DESC`,
       [k.kurum, k.unvan, k.duzey, k.il]
@@ -1850,10 +1850,11 @@ ${aciktanBilgiNotu(y.kaynak || 'osym')}
 <a href="javascript:history.back()" class="geri">← Geri</a>
 <section class="kart baslik-kart">
   <div>
-    ${yerlestirmeEtiket(k)} <span class="silik">${esc(k.yad)}</span>
+    ${yerlestirmeEtiket(k)}${basvuruDurumRozet(k)} <span class="silik">${esc(k.yad)}</span>
     <h1>${esc(k.unvan)}</h1>
     <p class="buyuk-metin">${esc(k.kurum)}</p>
     <p class="silik">${esc(meta)}</p>
+    ${k.bitis_tarih ? `<p class="silik">Başvuru tarihleri: <b>${esc(tarihTrKisa(k.tarih))} – ${esc(tarihTrKisa(k.bitis_tarih))}</b></p>` : ''}
     <p class="silik">Kadro kodu: <b>${esc(k.kod)}</b>${k.url ? ` · <a href="${esc(k.url)}" target="_blank" rel="noopener">Kariyer Kapısı ilanına git ↗</a>` : ''}</p>
   </div>
   <div class="istat-satir kucuk dikey">
@@ -1881,7 +1882,7 @@ ${gecmis.length > 1 ? `
     <tbody>
     ${gecmis.map(g => `
       <tr class="tik ${g.id == k.id ? 'secili' : ''}" data-href="${hashUrl('kadro', { id: g.id })}">
-        <td><span class="etiket">${yerlestirmeAdi(g)}</span></td>
+        <td>${yerlestirmeEtiket(g)}${g.bitis_tarih ? `<div style="margin-top:4px;">${basvuruDurumRozet(g)}</div>` : ''}</td>
         <td>${esc(g.il)}${g.ilce ? ' / ' + esc(g.ilce) : ''}</td>
         <td class="sag">${sayi(g.kontenjan)}</td>
         <td class="sag">${sayi(g.yerlesen)}</td>
