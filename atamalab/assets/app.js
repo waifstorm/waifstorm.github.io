@@ -53,6 +53,7 @@
         if (cubukEl) cubukEl.style.width = pct + '%';
         if (baslikEl && msg) baslikEl.textContent = msg;
       });
+      if (typeof Hesap !== 'undefined') await Hesap.oturumTazele();
       window.addEventListener('hashchange', render);
       render();
     } catch (err) {

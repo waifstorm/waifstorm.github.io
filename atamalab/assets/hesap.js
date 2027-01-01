@@ -1,7 +1,8 @@
 /* AtamaLab — Hesap, 5 Adımlı Profil Sihirbazı ve Bana Uygun İlanlar (GitHub Pages / Statik) */
 const Hesap = (() => {
-  const USERS_KEY = 'atamalab_users_v1';
-  const ACTIVE_KEY = 'atamalab_active_user_v1';
+  const SUPABASE_URL = 'https://vxscmtijzmipoafevdsm.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_c_GBYNO7ZdCYBwwPgOwFhg_52Oe2AvD';
+  const SESSION_KEY = 'atamalab_sb_session_v1';
 
   const EHLIYETLER = {
     '6506': { ad: 'B Sınıfı',          ikon: '🚗', aciklama: 'Otomobil / Kamyonet (6506)' },
@@ -53,33 +54,91 @@ const Hesap = (() => {
     '7107': { ad: 'YDS İngilizce A (90+)',       ikon: '🌍', aciklama: 'YDS A düzeyi (7107)' },
   };
 
-  async function sifreHash(str) {
-    if (window.crypto && crypto.subtle) {
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('atamalab:' + str));
-      return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-    let h = 2166136261;
-    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return 'f:' + (h >>> 0).toString(16);
+  async function sbIstek(method, path, body = null, bearer = null, extraHeaders = {}) {
+    const headers = {
+      apikey: SUPABASE_KEY,
+      Authorization: 'Bearer ' + (bearer || SUPABASE_KEY),
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...extraHeaders,
+    };
+    const res = await fetch(SUPABASE_URL + path, {
+      method,
+      headers,
+      body: body != null ? JSON.stringify(body) : undefined,
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    return { ok: res.ok, status: res.status, data };
   }
 
-  function kullanicilariOku() {
-    try { return JSON.parse(localStorage.getItem(USERS_KEY) || '{}') || {}; } catch (e) { return {}; }
+  function sessionOku() {
+    try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; }
   }
-  function kullanicilariYaz(obj) {
-    try { localStorage.setItem(USERS_KEY, JSON.stringify(obj)); } catch (e) {}
+  function sessionYaz(s) {
+    try {
+      if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+      else localStorage.removeItem(SESSION_KEY);
+    } catch (e) {}
+  }
+  function profilNorm(r) {
+    if (!r) return null;
+    return {
+      ...r,
+      bolumler: Array.isArray(r.bolumler) ? r.bolumler.map(String) : [],
+      bolum_tecrube: (r.bolum_tecrube && typeof r.bolum_tecrube === 'object') ? r.bolum_tecrube : {},
+      ehliyetler: Array.isArray(r.ehliyetler) ? r.ehliyetler.map(String) : [],
+      srcler: Array.isArray(r.srcler) ? r.srcler.map(String) : [],
+      sertifikalar: Array.isArray(r.sertifikalar) ? r.sertifikalar.map(String) : [],
+      ozel_kodlar: Array.isArray(r.ozel_kodlar) ? r.ozel_kodlar.map(String) : [],
+      kpss_puan: r.kpss_puan != null && r.kpss_puan !== '' ? Number(r.kpss_puan) : null,
+      tecrube_yil: Number(r.tecrube_yil || 0),
+      cinsiyet: r.cinsiyet === 'kadin' ? 'kadin' : 'erkek',
+      duzey: DUZEYLER[r.duzey] ? r.duzey : 'onlisans',
+      guvenlik: GUVENLIK_SECENEKLER[r.guvenlik] ? r.guvenlik : 'yok',
+    };
   }
   function aktifKullanici() {
-    try {
-      const em = localStorage.getItem(ACTIVE_KEY);
-      if (!em) return null;
-      const all = kullanicilariOku();
-      return all[em] || null;
-    } catch (e) { return null; }
+    const s = sessionOku();
+    return (s && s.access_token && s.profil) ? profilNorm(s.profil) : null;
   }
   function cikisYap() {
-    try { localStorage.removeItem(ACTIVE_KEY); } catch (e) {}
+    const s = sessionOku();
+    if (s && s.access_token) {
+      sbIstek('POST', '/auth/v1/logout', null, s.access_token).catch(() => {});
+    }
+    sessionYaz(null);
     navGuncelle();
+  }
+  async function sbProfilGetir(uid, token) {
+    const r = await sbIstek('GET', `/rest/v1/profiller?id=eq.${encodeURIComponent(uid)}&select=*`, null, token);
+    if (r.ok && Array.isArray(r.data) && r.data[0]) return profilNorm(r.data[0]);
+    return null;
+  }
+  async function sbProfilKaydet(profil, token) {
+    return sbIstek('POST', '/rest/v1/profiller?on_conflict=id', profil, token, {
+      Prefer: 'resolution=merge-duplicates,return=representation',
+    });
+  }
+  async function oturumTazele() {
+    const s = sessionOku();
+    if (!s || !s.refresh_token) return;
+    let token = s.access_token;
+    let p = await sbProfilGetir(s.user_id, token);
+    if (!p) {
+      const ref = await sbIstek('POST', '/auth/v1/token?grant_type=refresh_token', { refresh_token: s.refresh_token });
+      if (ref.ok && ref.data?.access_token) {
+        token = ref.data.access_token;
+        s.access_token = token;
+        s.refresh_token = ref.data.refresh_token || s.refresh_token;
+        p = await sbProfilGetir(s.user_id, token);
+      }
+    }
+    if (p) {
+      s.profil = p;
+      sessionYaz(s);
+      navGuncelle();
+    }
   }
 
   function navGuncelle() {
@@ -300,8 +359,8 @@ const Hesap = (() => {
           <label class="alan">E-posta
             <input type="email" name="email" value="${esc(v.email)}" ${u ? 'readonly' : 'required'} placeholder="ornek@mail.com">
           </label>
-          <label class="alan">${u ? 'Yeni Şifre (değiştirmek istersen)' : 'Şifre (en az 4 karakter)'}
-            <input type="password" name="sifre" ${u ? '' : 'required minlength="4"'} placeholder="••••••••">
+          <label class="alan">${u ? 'Yeni Şifre (değiştirmek istersen)' : 'Şifre (en az 6 karakter)'}
+            <input type="password" name="sifre" ${u ? '' : 'required minlength="6"'} placeholder="••••••••">
           </label>
         </div>
       </div>
@@ -697,16 +756,26 @@ ${!ilanGruplari.size ? `
     if (girisForm) {
       girisForm.addEventListener('submit', async e => {
         e.preventDefault();
+        const btn = girisForm.querySelector('button[type="submit"], button.btn');
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Giriş yapılıyor…'; }
         const fd = new FormData(girisForm);
         const email = String(fd.get('email') || '').trim().toLowerCase();
         const sifre = String(fd.get('sifre') || '');
-        const all = kullanicilariOku();
-        const u = all[email];
-        if (!u || u.sifre_hash !== await sifreHash(sifre)) {
+        const res = await sbIstek('POST', '/auth/v1/token?grant_type=password', { email, password: sifre });
+        if (!res.ok || !res.data?.access_token) {
           hataGoster('E-posta adresi veya şifre hatalı.');
+          if (btn) { btn.disabled = false; btn.textContent = 'Giriş Yap →'; }
           return;
         }
-        localStorage.setItem(ACTIVE_KEY, email);
+        const token = res.data.access_token;
+        const uid = res.data.user?.id || '';
+        const profil = await sbProfilGetir(uid, token) || profilNorm({ id: uid, ad: email.split('@')[0], soyad: '', email });
+        sessionYaz({
+          access_token: token,
+          refresh_token: res.data.refresh_token || '',
+          user_id: uid,
+          profil,
+        });
         navGuncelle();
         location.hash = hashUrl('bana-uygun');
       });
@@ -866,14 +935,12 @@ ${!ilanGruplari.size ? `
       const email = String(fd.get('email') || '').trim().toLowerCase();
       const sifre = String(fd.get('sifre') || '');
       if (!ad || !soyad) { hataGoster('Lütfen ad ve soyad bilgilerini gir.'); adimGoster(1); return; }
-      if (!duzenle && (!email.includes('@') || sifre.length < 4)) {
-        hataGoster('Geçerli bir e-posta ve en az 4 karakterlik şifre gir.'); adimGoster(1); return;
+      if (!duzenle && (!email.includes('@') || sifre.length < 6)) {
+        hataGoster('Geçerli bir e-posta ve en az 6 karakterlik şifre gir.'); adimGoster(1); return;
       }
 
-      const all = kullanicilariOku();
-      if (!duzenle && all[email]) {
-        hataGoster('Bu e-posta adresi zaten kayıtlı. Giriş yapmayı dene.'); adimGoster(1); return;
-      }
+      const kaydetBtn = profilForm.querySelector('#wizKaydet');
+      if (kaydetBtn) { kaydetBtn.disabled = true; kaydetBtn.textContent = '⏳ Kaydediliyor…'; }
 
       const duzey = DUZEYLER[fd.get('duzey')] ? String(fd.get('duzey')) : 'onlisans';
       const hane = DUZEYLER[duzey].hane;
@@ -881,36 +948,69 @@ ${!ilanGruplari.size ? `
       const kpssPuan = puanHam !== '' && !Number.isNaN(Number(puanHam)) ? Math.max(0, Math.min(100, Number(puanHam))) : null;
       const bolumler = kodlarAl(String(fd.get('bolumler') || '')).filter(c => c[0] === hane && !['2001', '3001', '4001'].includes(c));
       const ozelKodlar = kodlarAl(String(fd.get('ozel_kodlar') || ''));
-
-      const eski = all[email] || {};
-      const hash = sifre.length >= 4 ? await sifreHash(sifre) : (eski.sifre_hash || '');
-
       const bolumTecrube = {};
       for (const bk of bolumler) {
         const sel = profilForm.querySelector(`select[data-bt-kod="${bk}"]`);
         bolumTecrube[bk] = Math.max(0, Math.min(30, parseInt(sel ? sel.value : '0', 10) || 0));
       }
 
-      all[email] = {
-        ad, soyad, email, sifre_hash: hash,
+      const profilVeri = {
+        ad, soyad, email,
         cinsiyet: fd.get('cinsiyet') === 'kadin' ? 'kadin' : 'erkek',
-        dogum_tarihi: String(fd.get('dogum_tarihi') || ''),
+        dogum_tarihi: String(fd.get('dogum_tarihi') || '') || null,
         duzey, kpss_puan: kpssPuan,
         bolumler,
+        bolum_tecrube: bolumTecrube,
         ehliyetler: fd.getAll('ehliyetler').map(String),
         srcler: fd.getAll('srcler').map(String),
         guvenlik: String(fd.get('guvenlik') || 'yok'),
         sertifikalar: fd.getAll('sertifikalar').map(String),
         ozel_kodlar: ozelKodlar,
         tecrube_yil: Math.max(0, Math.min(30, parseInt(fd.get('tecrube_yil') || '0', 10) || 0)),
-        bolum_tecrube: bolumTecrube,
       };
-      kullanicilariYaz(all);
-      localStorage.setItem(ACTIVE_KEY, email);
-      navGuncelle();
-      location.hash = hashUrl('bana-uygun', duzenle ? { guncellendi: '1' } : { hosgeldin: '1' });
+
+      if (!duzenle) {
+        const res = await sbIstek('POST', '/auth/v1/signup', { email, password: sifre });
+        if (!res.ok || !res.data?.access_token) {
+          const msg = res.data?.msg || res.data?.error_description || res.data?.message || 'Kayıt başarısız.';
+          hataGoster(msg.toLowerCase().includes('already') ? 'Bu e-posta adresi zaten kayıtlı. Giriş yapmayı dene.' : msg);
+          adimGoster(1);
+          if (kaydetBtn) { kaydetBtn.disabled = false; kaydetBtn.textContent = '✨ Hesabımı Oluştur & İlanları Gör'; }
+          return;
+        }
+        const token = res.data.access_token;
+        const uid = res.data.user?.id || '';
+        profilVeri.id = uid;
+        const save = await sbProfilKaydet(profilVeri, token);
+        if (!save.ok) {
+          hataGoster('Profil kaydedilemedi (Supabase izinlerini kontrol et): ' + (save.data?.message || ''));
+          if (kaydetBtn) { kaydetBtn.disabled = false; kaydetBtn.textContent = '✨ Hesabımı Oluştur & İlanları Gör'; }
+          return;
+        }
+        sessionYaz({ access_token: token, refresh_token: res.data.refresh_token || '', user_id: uid, profil: profilNorm(profilVeri) });
+        navGuncelle();
+        location.hash = hashUrl('bana-uygun', { hosgeldin: '1' });
+      } else {
+        const s = sessionOku();
+        if (!s || !s.access_token) { location.hash = hashUrl('hesap', { mod: 'giris' }); return; }
+        profilVeri.id = s.user_id;
+        profilVeri.email = s.profil?.email || email;
+        const save = await sbProfilKaydet(profilVeri, s.access_token);
+        if (sifre.length >= 6) {
+          await sbIstek('PUT', '/auth/v1/user', { password: sifre }, s.access_token);
+        }
+        if (!save.ok) {
+          hataGoster('Profil güncellenemedi: ' + (save.data?.message || 'Tekrar giriş yapmayı dene.'));
+          if (kaydetBtn) { kaydetBtn.disabled = false; kaydetBtn.textContent = '✨ Profilimi Kaydet & İlanları Gör'; }
+          return;
+        }
+        s.profil = profilNorm(profilVeri);
+        sessionYaz(s);
+        navGuncelle();
+        location.hash = hashUrl('bana-uygun', { guncellendi: '1' });
+      }
     });
   }
 
-  return { renderHesap, renderBanaUygun, bindWidgets, navGuncelle, aktifKullanici };
+  return { renderHesap, renderBanaUygun, bindWidgets, navGuncelle, aktifKullanici, oturumTazele };
 })();
