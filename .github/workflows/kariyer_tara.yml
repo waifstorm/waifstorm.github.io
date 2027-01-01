@@ -14,6 +14,7 @@ on:
         options:
           - tara
           - temizle
+          - csb_temizle
       telegram:
         description: 'Telegram bildirimi gönder'
         required: false
@@ -36,7 +37,7 @@ jobs:
           python-version: '3.12'
 
       - name: Bağımlılıkları yükle
-        run: pip install --quiet requests
+        run: pip install --quiet requests beautifulsoup4
 
       - name: Kariyer Kapısı botunu çalıştır
         env:
@@ -65,6 +66,9 @@ jobs:
 
           if [ "${{ inputs.islem }}" = "temizle" ]; then
             python "$BOT" --temizle --gz-yol "$GZ" --dbjs-yol "$DBJS"
+          elif [ "${{ inputs.islem }}" = "csb_temizle" ]; then
+            CSB="$(dirname "$BOT")/csb_yerel_bot.py"
+            python "$CSB" --temizle --gz-yol "$GZ" --dbjs-yol "$DBJS"
           else
             EXTRA=""
             if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -74,6 +78,10 @@ jobs:
               fi
             fi
             python "$BOT" --gz-yol "$GZ" --dbjs-yol "$DBJS" $EXTRA
+            CSB="$(dirname "$BOT")/csb_yerel_bot.py"
+            if [ -f "$CSB" ]; then
+              python "$CSB" --gz-yol "$GZ" --dbjs-yol "$DBJS" $EXTRA
+            fi
           fi
 
       - name: Değişiklikleri GitHub'a gönder
