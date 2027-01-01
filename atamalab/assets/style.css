@@ -381,6 +381,12 @@ a.rozet:hover { border-color: var(--ana); color: var(--ana); text-decoration: no
   display: inline-grid; place-items: center; font-weight: 800; font-size: .78rem; font-family: Georgia, serif;
 }
 .osym-etiket { font-size: .72em; font-weight: 600; color: var(--turuncu); margin-left: 3px; text-transform: none; letter-spacing: 0; }
+.durum-rozet { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; margin-right: 4px; }
+.durum-acik { background: var(--yesil-2); color: var(--yesil); }
+.durum-bitti { background: var(--bg-2); color: var(--silik); border: 1px solid var(--cizgi); }
+.durum-bot { background: var(--ana-2); color: var(--ana); cursor: help; }
+.bot-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.bot-sil-btn:hover { border-color: var(--kirmizi); color: var(--kirmizi); background: var(--kirmizi-2); }
 .kucuk-not { font-size: .84rem; }
 .geri { display: inline-flex; align-items: center; gap: 4px; margin-top: 16px; font-weight: 600; font-size: .88rem; }
 .baslik-kart { display: flex; gap: 24px; justify-content: space-between; flex-wrap: wrap; }

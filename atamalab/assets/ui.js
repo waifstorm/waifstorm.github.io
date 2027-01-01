@@ -110,6 +110,28 @@ function yerlestirmeEtiket(r) {
   return `<span class="${cls}">${esc(yerlestirmeAdi(r))}</span>`;
 }
 
+function tarihTrKisa(iso) {
+  const s = String(iso || '');
+  return s.length >= 10 ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : '—';
+}
+
+function basvuruDurumRozet(r) {
+  let out = '';
+  const bitis = r.bitis_tarih ? String(r.bitis_tarih).slice(0, 10) : '';
+  if (bitis) {
+    const bugun = new Date().toISOString().slice(0, 10);
+    if (bitis >= bugun) {
+      out += ` <span class="durum-rozet durum-acik">● Başvuru Açık · Son: ${esc(tarihTrKisa(bitis))}</span>`;
+    } else {
+      out += ` <span class="durum-rozet durum-bitti">⏹ Başvuru Bitti (${esc(tarihTrKisa(bitis))})</span>`;
+    }
+  }
+  if ((r.ekleyen || 'manuel') === 'bot') {
+    out += ' <span class="durum-rozet durum-bot" data-tip="Otomatik Kariyer Kapısı tarama botu tarafından eklendi">Bot</span>';
+  }
+  return out;
+}
+
 function aciktanBilgiNotu(kaynak, puanSayfasi = false) {
   if (kaynak === 'osym') return '';
   let metin;

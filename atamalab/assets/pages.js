@@ -1501,17 +1501,20 @@ ${aciktanBilgiNotu(kaynak)}
 <div class="tablo-kap"><table class="tablo">
   <thead><tr><th>Yerleştirme / Tür</th><th>Ad</th><th class="sag">Kadro</th><th class="sag">Kontenjan</th><th class="sag">Yerleşen</th><th class="sag">Boş kalan</th><th class="sag">En düşük taban</th><th class="sag">En yüksek tavan</th></tr></thead>
   <tbody>
-  ${liste.map(y => `
+  ${liste.map(y => {
+    const dr = basvuruDurumRozet(y);
+    return `
     <tr class="tik" data-href="${hashUrl('yerlestirmeler', { id: y.id })}">
       <td>${yerlestirmeEtiket(y)}</td>
-      <td>${esc(y.ad)}</td>
+      <td>${esc(y.ad)}${dr ? `<div style="margin-top:4px;">${dr}</div>` : ''}</td>
       <td class="sag">${sayi(y.kadro)}</td>
       <td class="sag">${sayi(y.kontenjan)}</td>
       <td class="sag">${sayi(y.yerlesen)}</td>
       <td class="sag">${sayi(y.bos)}</td>
       <td class="sag">${puan(y.min)}</td>
       <td class="sag">${puan(y.max)}</td>
-    </tr>`).join('')}
+    </tr>`;
+  }).join('')}
   </tbody>
 </table></div>`,
       };
@@ -1627,7 +1630,10 @@ ${aciktanBilgiNotu(kaynak)}
       html: `
 <a href="${hashUrl('yerlestirmeler', (y.kaynak || 'osym') === 'aciktan' ? { kaynak: 'aciktan' } : {})}" class="geri">← Tüm yerleştirmeler</a>
 <h1>${yerlestirmeEtiket(y)} ${esc(y.ad)}</h1>
-${y.url ? `<p style="margin:-6px 0 12px;"><a href="${esc(y.url)}" target="_blank" rel="noopener">Kariyer Kapısı orijinal ilan sayfasını aç ↗</a></p>` : ''}
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 12px;">
+  ${basvuruDurumRozet(y)}
+  ${y.url ? `<a href="${esc(y.url)}" target="_blank" rel="noopener">Kariyer Kapısı orijinal ilan sayfasını aç ↗</a>` : ''}
+</div>
 ${aciktanBilgiNotu(y.kaynak || 'osym')}
 
 <div class="izgara">
