@@ -1,0 +1,89 @@
+name: AtamaLab · Kariyer Kapısı Güncel İlan Tarama
+
+on:
+  schedule:
+    # Her gün gece 01:00 (Türkiye saati UTC+3 = 22:00 UTC)
+    - cron: '0 22 * * *'
+  workflow_dispatch:
+    inputs:
+      islem:
+        description: 'Yapılacak işlem'
+        required: true
+        default: 'tara'
+        type: choice
+        options:
+          - tara
+          - temizle
+      telegram:
+        description: 'Telegram bildirimi gönder'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  tara:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Bağımlılıkları yükle
+        run: pip install --quiet requests
+
+      - name: Kariyer Kapısı botunu çalıştır
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -f "atamalab/scripts/kariyer_guncel_bot.py" ]; then
+            BOT="atamalab/scripts/kariyer_guncel_bot.py"
+          elif [ -f "scripts/kariyer_guncel_bot.py" ]; then
+            BOT="scripts/kariyer_guncel_bot.py"
+          else
+            echo "kariyer_guncel_bot.py bulunamadı!"
+            exit 1
+          fi
+
+          if [ -f "atamalab/data/kpss.sqlite.gz" ]; then
+            GZ="atamalab/data/kpss.sqlite.gz"
+            DBJS="atamalab/assets/db.js"
+          elif [ -f "data/kpss.sqlite.gz" ]; then
+            GZ="data/kpss.sqlite.gz"
+            DBJS="assets/db.js"
+          else
+            echo "kpss.sqlite.gz bulunamadı!"
+            exit 1
+          fi
+
+          if [ "${{ inputs.islem }}" = "temizle" ]; then
+            python "$BOT" --temizle --gz-yol "$GZ" --dbjs-yol "$DBJS"
+          else
+            EXTRA=""
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              EXTRA="--manuel"
+              if [ "${{ inputs.telegram }}" = "false" ]; then
+                EXTRA="$EXTRA --sessiz"
+              fi
+            fi
+            python "$BOT" --gz-yol "$GZ" --dbjs-yol "$DBJS" $EXTRA
+          fi
+
+      - name: Değişiklikleri GitHub'a gönder
+        run: |
+          git config user.name "AtamaLab Bot"
+          git config user.email "bot@atamalab.local"
+          git add -A atamalab/data/kpss.sqlite.gz atamalab/assets/db.js data/kpss.sqlite.gz assets/db.js 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "AtamaLab: Kariyer Kapısı güncel ilan güncellemesi"
+            git push
+          else
+            echo "Veritabanında yeni değişiklik yok, commit atlandı."
+          fi
