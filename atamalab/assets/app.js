@@ -23,7 +23,10 @@
 
   function render() {
     const { route, params, anchor } = parseHash();
-    const handler = Pages[route] || (route === 'hesap' ? Hesap.renderHesap : (route === 'bana-uygun' ? Hesap.renderBanaUygun : Pages['']));
+    const handler = Pages[route]
+      || (route === 'hesap' ? Hesap.renderHesap
+        : (route === 'bana-uygun' ? Hesap.renderBanaUygun
+          : (route === 'admin' && typeof Admin !== 'undefined' ? Admin.render : Pages[''])));
     try {
       const res = handler(params);
       document.title = `${res.title} · AtamaLab`;
@@ -31,6 +34,7 @@
       appEl.innerHTML = res.html;
       bindPageWidgets(appEl);
       if (typeof Hesap !== 'undefined') Hesap.bindWidgets(appEl);
+      if (route === 'admin' && typeof Admin !== 'undefined') Admin.bind(appEl);
       if (anchor) {
         const target = document.getElementById(anchor);
         if (target) target.scrollIntoView({ behavior: 'smooth' });

@@ -2,6 +2,7 @@
 const Hesap = (() => {
   const SUPABASE_URL = 'https://vxscmtijzmipoafevdsm.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_c_GBYNO7ZdCYBwwPgOwFhg_52Oe2AvD';
+  const ADMIN_EMAIL  = 'burakcyln20@gmail.com';
   const SESSION_KEY = 'atamalab_sb_session_v1';
 
   const EHLIYETLER = {
@@ -96,6 +97,7 @@ const Hesap = (() => {
       cinsiyet: r.cinsiyet === 'kadin' ? 'kadin' : 'erkek',
       duzey: DUZEYLER[r.duzey] ? r.duzey : 'onlisans',
       guvenlik: GUVENLIK_SECENEKLER[r.guvenlik] ? r.guvenlik : 'yok',
+      mail_bildirim: r.mail_bildirim !== false,
     };
   }
   function aktifKullanici() {
@@ -141,10 +143,19 @@ const Hesap = (() => {
     }
   }
 
+  function adminMi() {
+    const u = aktifKullanici();
+    return Boolean(u && String(u.email || '').trim().toLowerCase() === ADMIN_EMAIL);
+  }
+
   function navGuncelle() {
     const btn = document.getElementById('hesapNavBtn');
-    if (!btn) return;
+    const admBtn = document.getElementById('adminNavBtn');
     const u = aktifKullanici();
+    if (admBtn) {
+      admBtn.style.display = adminMi() ? '' : 'none';
+    }
+    if (!btn) return;
     if (u) {
       btn.textContent = (u.cinsiyet === 'kadin' ? '👩 ' : '👨 ') + u.ad;
       btn.title = 'Profilimi Düzenle';
@@ -290,7 +301,7 @@ const Hesap = (() => {
     const v = u || {
       ad: '', soyad: '', email: '', cinsiyet: 'erkek', dogum_tarihi: '',
       duzey: 'onlisans', kpss_puan: null, bolumler: [], ehliyetler: [],
-      srcler: [], guvenlik: 'yok', sertifikalar: [], ozel_kodlar: [], tecrube_yil: 0, bolum_tecrube: {},
+      srcler: [], guvenlik: 'yok', sertifikalar: [], ozel_kodlar: [], tecrube_yil: 0, bolum_tecrube: {}, mail_bildirim: true,
     };
     const aciklama = DB.nitelikAciklamalari([...(v.bolumler || []), ...(v.ozel_kodlar || [])]);
     const D = DUZEYLER[v.duzey] || DUZEYLER.onlisans;
@@ -516,6 +527,13 @@ const Hesap = (() => {
             </div>
           </div>
           <input type="hidden" name="ozel_kodlar" id="ozelKodlarInput" value="${esc((v.ozel_kodlar || []).join(' '))}">
+        </div>
+        <div style="margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--bg-2);border:1px solid var(--cizgi);">
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;font-size:.9rem;">
+            <input type="checkbox" name="mail_bildirim" value="1"${v.mail_bildirim !== false ? ' checked' : ''} style="width:18px;height:18px;accent-color:var(--ana);">
+            <span>📧 Bana uygun yeni ilan yayınlandığında e-posta bildirimi al</span>
+          </label>
+          <small class="silik" style="display:block;margin:4px 0 0 28px;">Her gece yapılan otomatik taramada yalnızca profiline uyan yeni bir ilan çıkarsa sana özet e-posta gönderilir.</small>
         </div>
       </div>
 
@@ -967,6 +985,7 @@ ${!ilanGruplari.size ? `
         sertifikalar: fd.getAll('sertifikalar').map(String),
         ozel_kodlar: ozelKodlar,
         tecrube_yil: Math.max(0, Math.min(30, parseInt(fd.get('tecrube_yil') || '0', 10) || 0)),
+        mail_bildirim: fd.get('mail_bildirim') === '1',
       };
 
       if (!duzenle) {
@@ -1012,5 +1031,8 @@ ${!ilanGruplari.size ? `
     });
   }
 
-  return { renderHesap, renderBanaUygun, bindWidgets, navGuncelle, aktifKullanici, oturumTazele };
+  return {
+    renderHesap, renderBanaUygun, bindWidgets, navGuncelle, aktifKullanici, oturumTazele,
+    adminMi, ADMIN_EMAIL, sessionOku, sbIstek, profilNorm, tumKodlar, kadroUygunMu, yasHesapla,
+  };
 })();

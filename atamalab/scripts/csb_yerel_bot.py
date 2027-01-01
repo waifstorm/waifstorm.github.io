@@ -561,25 +561,31 @@ def tara_ve_ekle(rapor_only=False, sessiz=False, tetikleyen="otomatik", db_yol=D
             dbjs_cache_guncelle(dbjs_yol)
 
     tg_sonuc = {"ok": None, "atlandi": True}
-    if not rapor_only and not sessiz and yeni_eklenenler:
+    if not rapor_only and not sessiz:
         zaman_str = datetime.now().strftime("%d.%m.%Y %H:%M")
-        top_kont = sum(x["kontenjan"] for x in yeni_eklenenler)
-        top_kadro = sum(x["kadro"] for x in yeni_eklenenler)
         satirlar = [
             f"🏛️ <b>AtamaLab · Yerel Yönetimler (ÇŞB) Taraması</b>",
             f"🕒 {zaman_str} ({'Manuel' if tetikleyen == 'manuel' else 'Otomatik'})",
-            f"🆕 Yeni eklenen belediye ilanı: <b>{len(yeni_eklenenler)}</b> ({top_kadro} kadro · <b>{top_kont} kontenjan</b>)\n",
+            f"🔎 İncelenen duyuru: <b>{len(tum_duyurular)}</b>",
         ]
-        for idx, y in enumerate(yeni_eklenenler[:15], 1):
-            unv = ", ".join(y["unvanlar"][:3])
+        if yeni_eklenenler:
+            top_kont = sum(x["kontenjan"] for x in yeni_eklenenler)
+            top_kadro = sum(x["kadro"] for x in yeni_eklenenler)
             satirlar.append(
-                f"{idx}. <b>{html_kacis(y['kurum'])}</b>\n"
-                f"   • {y['kadro']} kadro · <b>{y['kontenjan']} kişi</b> · Son: <b>{tarih_tr(y['bitis_tarih'])}</b>\n"
-                f"   • Ünvan: {html_kacis(unv)}\n"
-                f"   • <a href=\"{y['url']}\">İlanı Aç</a>"
+                f"🆕 Yeni eklenen belediye ilanı: <b>{len(yeni_eklenenler)}</b> ({top_kadro} kadro · <b>{top_kont} kontenjan</b>)\n"
             )
-        if len(yeni_eklenenler) > 15:
-            satirlar.append(f"\n… ve {len(yeni_eklenenler) - 15} ilan daha eklendi.")
+            for idx, y in enumerate(yeni_eklenenler[:15], 1):
+                unv = ", ".join(y["unvanlar"][:3])
+                satirlar.append(
+                    f"{idx}. <b>{html_kacis(y['kurum'])}</b>\n"
+                    f"   • {y['kadro']} kadro · <b>{y['kontenjan']} kişi</b> · Son: <b>{tarih_tr(y['bitis_tarih'])}</b>\n"
+                    f"   • Ünvan: {html_kacis(unv)}\n"
+                    f"   • <a href=\"{y['url']}\">İlanı Aç</a>"
+                )
+            if len(yeni_eklenenler) > 15:
+                satirlar.append(f"\n… ve {len(yeni_eklenenler) - 15} ilan daha eklendi.")
+        else:
+            satirlar.append("✅ Yeni belediye alım ilanı bulunamadı (tüm uygun ilanlar sistemde güncel).")
         satirlar.append(f"\n📊 ÇŞB Yerel arşivi: <b>{csb_toplam}</b> ilan (🟢 {csb_acik} başvuru açık · ⏹ {csb_bitti} süresi bitti)")
         tg_sonuc = telegram_gonder(ayar, "\n".join(satirlar))
 
