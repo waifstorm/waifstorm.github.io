@@ -1034,5 +1034,6 @@ ${!ilanGruplari.size ? `
   return {
     renderHesap, renderBanaUygun, bindWidgets, navGuncelle, aktifKullanici, oturumTazele,
     adminMi, ADMIN_EMAIL, sessionOku, sbIstek, profilNorm, tumKodlar, kadroUygunMu, yasHesapla,
+    EHLIYETLER, SRC_BELGELER, GUVENLIK_SECENEKLER, SERTIFIKALAR,
   };
 })();

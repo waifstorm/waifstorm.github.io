@@ -49,7 +49,7 @@ const Admin = (() => {
           .adm-kpi .k{background:var(--kart);border:1px solid var(--cizgi);border-radius:14px;padding:16px 18px}
           .adm-kpi .k .etik{font-size:12px;color:var(--soluk,var(--silik));font-weight:600;margin-bottom:6px}
           .adm-kpi .k .val{font-size:26px;font-weight:800;font-family:'Plus Jakarta Sans',sans-serif;line-height:1.1}
-          .adm-kpi .k .alt{font-size:12px;color:var(--soluk,var(--silik));margin-top:4px}
+          .adm-kpi .k .sub{font-size:12px;color:var(--soluk,var(--silik));margin-top:6px}
           .adm-eylemler{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
           .adm-btn{display:inline-flex;align-items:center;gap:7px;padding:10px 15px;border-radius:10px;border:1px solid var(--cizgi);background:rgba(255,255,255,.04);color:var(--yazi);font-weight:600;font-size:13px;cursor:pointer;transition:.15s}
           .adm-btn:hover:not(:disabled){border-color:var(--ana);transform:translateY(-1px)}
@@ -67,6 +67,14 @@ const Admin = (() => {
           .adm-form textarea{min-height:130px;resize:vertical;line-height:1.55}
           .adm-durum-on{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(16,185,129,.14);color:#10b981}
           .adm-durum-off{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(148,163,184,.16);color:var(--silik)}
+          .adm-modal-arka{position:fixed;inset:0;background:rgba(0,0,0,.68);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:9999;padding:18px}
+          .adm-modal-arka.acik{display:flex}
+          .adm-modal{background:var(--kart);border:1px solid var(--cizgi);border-radius:16px;width:100%;max-width:780px;max-height:90vh;overflow-y:auto;padding:22px 24px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+          .adm-modal-ust{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--cizgi)}
+          .adm-chip-grup{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+          .adm-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;border:1px solid var(--cizgi);background:var(--arka);font-size:12px;cursor:pointer;user-select:none}
+          .adm-chip input{width:auto;margin:0;accent-color:var(--ana)}
+          .adm-chip:has(input:checked){border-color:var(--ana);background:rgba(225,29,72,.12)}
           @media(max-width:900px){.adm-kpi{grid-template-columns:repeat(2,1fr)}.adm-form-satir{grid-template-columns:1fr}}
         </style>
         <div id="admKok">
@@ -154,13 +162,20 @@ const Admin = (() => {
     const kok = root.querySelector('#admKok');
     if (!kok) return;
 
-    // 1) Sunucu tarafı JWT doğrulama
-    const s = Hesap.sessionOku();
+    // 1) Sunucu tarafı JWT doğrulama (süresi dolmuşsa otomatik yenile)
+    let s = Hesap.sessionOku();
     if (!s || !s.access_token) {
       kok.innerHTML = yetkisizHtml();
       return;
     }
-    const authRes = await Hesap.sbIstek('GET', '/auth/v1/user', null, s.access_token);
+    let authRes = await Hesap.sbIstek('GET', '/auth/v1/user', null, s.access_token);
+    if (!authRes.ok && s.refresh_token) {
+      await Hesap.oturumTazele();
+      s = Hesap.sessionOku();
+      if (s && s.access_token) {
+        authRes = await Hesap.sbIstek('GET', '/auth/v1/user', null, s.access_token);
+      }
+    }
     const verifiedEmail = String(authRes.data?.email || '').trim().toLowerCase();
     if (!authRes.ok || verifiedEmail !== Hesap.ADMIN_EMAIL) {
       kok.innerHTML = yetkisizHtml();
@@ -189,18 +204,26 @@ const Admin = (() => {
     }
 
     const bolumAd = {};
-    for (const b of DB.q('SELECT kod, ad FROM bolum_sade')) {
-      bolumAd[String(b.kod)] = String(b.ad);
+    for (const b of DB.q('SELECT kod, aciklama FROM nitelik_genel')) {
+      let ac = String(b.aciklama || '').trim().replace(/\s*(önlisans|ön lisans|lisans|ortaöğretim)\s+program.+$/iu, '');
+      let kisa = ac.split(',')[0].trim();
+      if (kisa.length > 42) kisa = kisa.slice(0, 40) + '…';
+      bolumAd[String(b.kod)] = kisa || String(b.kod);
     }
 
     let mailAcikUye = 0;
     for (const u of uyeler) {
       if (u.mail_bildirim) mailAcikUye++;
       const kodSet = Hesap.tumKodlar(u);
+      const egitimSet = new Set(kodSet.egitim || []);
       const ilanSet = new Set();
       let kont = 0;
       for (const k of acikKadrolar) {
-        if (Hesap.kadroUygunMu(u, k, kodSet)) {
+        if ((k.duzey || '') !== u.duzey) continue;
+        const nits = String(k.nitelikler || '').trim().split(/\s+/).filter(Boolean);
+        if (!nits.some(n => egitimSet.has(n))) continue;
+        const kontrol = Hesap.kadroUygunMu(u, k, kodSet);
+        if (kontrol && kontrol.uygun) {
           ilanSet.add(k.yerlestirme_id);
           kont += Number(k.kontenjan || 0);
         }
@@ -236,22 +259,22 @@ const Admin = (() => {
         <div class="k">
           <div class="etik">Kayıtlı Kullanıcı</div>
           <div class="val">${sayi(uyeler.length)}</div>
-          <div class="alt">Supabase <code>public.profiller</code></div>
+          <div class="sub">Supabase <code>public.profiller</code></div>
         </div>
         <div class="k">
           <div class="etik">E-posta Bildirimi Açık</div>
           <div class="val" style="color:#10b981">${sayi(mailAcikUye)}</div>
-          <div class="alt">Toplam üyenin %${uyeler.length ? Math.round(mailAcikUye * 100 / uyeler.length) : 0}'i</div>
+          <div class="sub">Toplam üyenin %${uyeler.length ? Math.round(mailAcikUye * 100 / uyeler.length) : 0}'i</div>
         </div>
         <div class="k">
           <div class="etik">Güncel Açık İlan</div>
           <div class="val" style="color:var(--ana)">${sayi(acikIlanSet.size)}</div>
-          <div class="alt">Kariyer Kapısı + ÇŞB Yerel</div>
+          <div class="sub">Kariyer Kapısı + ÇŞB Yerel</div>
         </div>
         <div class="k">
           <div class="etik">Açık Kontenjan</div>
           <div class="val">${sayi(acikKont)}</div>
-          <div class="alt">${sayi(acikKadrolar.length)} aktif kadro satırı</div>
+          <div class="sub">${sayi(acikKadrolar.length)} aktif kadro satırı</div>
         </div>
       </section>
 
@@ -356,6 +379,7 @@ const Admin = (() => {
                     </td>
                     <td>
                       <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <button type="button" class="adm-btn adm-btn-kucuk" data-uye-duz="${esc(u.id)}">✏️ Düzenle</button>
                         <button type="button" class="adm-btn adm-btn-kucuk" data-uygun-tek="${esc(email)}">🎯 Uygun İlan Maili</button>
                         <button type="button" class="adm-btn adm-btn-kucuk" data-ozel-sec="${esc(email)}">✉️ Özel Mail</button>
                       </div>
@@ -395,7 +419,171 @@ const Admin = (() => {
           </form>
         </section>
       </div>
+
+      <div class="adm-modal-arka" id="uyeModal">
+        <div class="adm-modal">
+          <div class="adm-modal-ust">
+            <div>
+              <h2 style="margin:0;font-size:18px">✏️ Kullanıcı Profilini Düzenle</h2>
+              <div class="silik" id="duzEmailYazi" style="font-size:12px;margin-top:2px"></div>
+            </div>
+            <button type="button" class="adm-btn adm-btn-kucuk" id="duzKapatBtn">✕ Kapat</button>
+          </div>
+          <form class="adm-form" id="uyeDuzForm">
+            <input type="hidden" id="duzId">
+            <div class="adm-form-satir">
+              <div><label>Ad</label><input type="text" id="duzAd" required></div>
+              <div><label>Soyad</label><input type="text" id="duzSoyad" required></div>
+            </div>
+            <div class="adm-form-satir">
+              <div>
+                <label>Cinsiyet</label>
+                <select id="duzCinsiyet"><option value="erkek">👨 Erkek</option><option value="kadin">👩 Kadın</option></select>
+              </div>
+              <div><label>Doğum Tarihi</label><input type="date" id="duzDogum"></div>
+            </div>
+            <div class="adm-form-satir">
+              <div>
+                <label>KPSS Düzeyi</label>
+                <select id="duzDuzey">${Object.entries(DUZEYLER).map(([k, v]) => `<option value="${k}">${esc(v.ad + ' (' + v.puan + ')')}</option>`).join('')}</select>
+              </div>
+              <div><label>KPSS Puanı</label><input type="number" step="0.01" min="0" max="100" id="duzPuan"></div>
+            </div>
+            <div class="adm-form-satir">
+              <div><label>Mezuniyet Bölüm Kodları (4 haneli)</label><input type="text" id="duzBolumler" placeholder="Örn: 3249 3003"></div>
+              <div><label>Genel Tecrübe (Yıl)</label><input type="number" min="0" max="40" id="duzTecrube" value="0"></div>
+            </div>
+            <div id="duzBolumTecrubeAlan" style="margin-bottom:12px"></div>
+            <div class="adm-form-satir">
+              <div>
+                <label>Özel Güvenlik Kartı (ÖGG)</label>
+                <select id="duzGuvenlik">${Object.entries(Hesap.GUVENLIK_SECENEKLER).map(([k, v]) => `<option value="${k}">${esc(v.ikon + ' ' + v.ad)}</option>`).join('')}</select>
+              </div>
+              <div><label>Ekstra Özel Nitelik Kodları</label><input type="text" id="duzOzelKodlar" placeholder="Örn: 7283"></div>
+            </div>
+            <div style="margin-bottom:12px">
+              <label>Ehliyetler</label>
+              <div class="adm-chip-grup" id="duzEhliyetler">${Object.entries(Hesap.EHLIYETLER).map(([k, v]) => `<label class="adm-chip"><input type="checkbox" value="${k}"> ${esc(v.ikon + ' ' + v.ad)}</label>`).join('')}</div>
+            </div>
+            <div style="margin-bottom:12px">
+              <label>SRC & Psikoteknik</label>
+              <div class="adm-chip-grup" id="duzSrcler">${Object.entries(Hesap.SRC_BELGELER).map(([k, v]) => `<label class="adm-chip"><input type="checkbox" value="${k}"> ${esc(v.ad)}</label>`).join('')}</div>
+            </div>
+            <div style="margin-bottom:12px">
+              <label>Sertifikalar & YDS</label>
+              <div class="adm-chip-grup" id="duzSertifikalar">${Object.entries(Hesap.SERTIFIKALAR).map(([k, v]) => `<label class="adm-chip"><input type="checkbox" value="${k}"> ${esc(v.ikon + ' ' + v.ad)}</label>`).join('')}</div>
+            </div>
+            <div style="margin-bottom:14px">
+              <label class="adm-chip" style="padding:8px 12px"><input type="checkbox" id="duzMailBildirim"> 📧 Yeni uygun ilan çıktığında e-posta bildirimi alsın</label>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="submit" id="duzKaydetBtn" class="adm-btn adm-btn-ana">💾 Değişiklikleri Kaydet</button>
+              <button type="button" class="adm-btn" id="duzIptalBtn">İptal</button>
+            </div>
+            <div id="duzSonuc" class="adm-sonuc"></div>
+          </form>
+        </div>
+      </div>
     `;
+
+    // Kullanıcı düzenleme modal olayları
+    const modal = kok.querySelector('#uyeModal');
+    let btCache = {};
+    const modalKapat = () => modal.classList.remove('acik');
+    kok.querySelector('#duzKapatBtn')?.addEventListener('click', modalKapat);
+    kok.querySelector('#duzIptalBtn')?.addEventListener('click', modalKapat);
+    modal?.addEventListener('click', (e) => { if (e.target === modal) modalKapat(); });
+
+    const btCiz = () => {
+      const alan = kok.querySelector('#duzBolumTecrubeAlan');
+      const kodlar = [...new Set((kok.querySelector('#duzBolumler').value.match(/\d{4}/g) || []))];
+      if (!kodlar.length) { alan.innerHTML = ''; return; }
+      alan.innerHTML = '<label>Bölüm Bazlı SGK Tecrübesi (Yıl)</label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px">' +
+        kodlar.map(k => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border:1px solid var(--cizgi);border-radius:9px;background:var(--arka);font-size:12px">
+          <span><b>${k}</b> ${esc(bolumAd[k] || '')}</span>
+          <input type="number" min="0" max="40" data-duz-bt="${k}" value="${btCache[k] || 0}" style="width:64px;padding:4px 6px">
+        </div>`).join('') + '</div>';
+      alan.querySelectorAll('[data-duz-bt]').forEach(inp => {
+        inp.addEventListener('input', () => { btCache[inp.dataset.duzBt] = parseInt(inp.value || '0', 10) || 0; });
+      });
+    };
+    kok.querySelector('#duzBolumler')?.addEventListener('input', btCiz);
+
+    kok.querySelectorAll('[data-uye-duz]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const u = uyeler.find(x => x.id === btn.dataset.uyeDuz);
+        if (!u) return;
+        kok.querySelector('#duzId').value = u.id;
+        kok.querySelector('#duzEmailYazi').textContent = u.email || '';
+        kok.querySelector('#duzAd').value = u.ad || '';
+        kok.querySelector('#duzSoyad').value = u.soyad || '';
+        kok.querySelector('#duzCinsiyet').value = u.cinsiyet || 'erkek';
+        kok.querySelector('#duzDogum').value = u.dogum_tarihi || '';
+        kok.querySelector('#duzDuzey').value = u.duzey || 'onlisans';
+        kok.querySelector('#duzPuan').value = u.kpss_puan != null ? u.kpss_puan : '';
+        kok.querySelector('#duzTecrube').value = u.tecrube_yil || 0;
+        kok.querySelector('#duzBolumler').value = (u.bolumler || []).join(' ');
+        kok.querySelector('#duzGuvenlik').value = u.guvenlik || 'yok';
+        kok.querySelector('#duzOzelKodlar').value = (u.ozel_kodlar || []).join(' ');
+        kok.querySelector('#duzMailBildirim').checked = !!u.mail_bildirim;
+        btCache = { ...(u.bolum_tecrube || {}) };
+        btCiz();
+        const isaretle = (id, arr) => {
+          const set = new Set((arr || []).map(String));
+          kok.querySelectorAll(`#${id} input[type=checkbox]`).forEach(cb => { cb.checked = set.has(String(cb.value)); });
+        };
+        isaretle('duzEhliyetler', u.ehliyetler);
+        isaretle('duzSrcler', u.srcler);
+        isaretle('duzSertifikalar', u.sertifikalar);
+        const sBox = kok.querySelector('#duzSonuc');
+        sBox.className = 'adm-sonuc'; sBox.textContent = '';
+        modal.classList.add('acik');
+      });
+    });
+
+    kok.querySelector('#uyeDuzForm')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const uid = kok.querySelector('#duzId').value;
+      const secilen = (id) => Array.from(kok.querySelectorAll(`#${id} input[type=checkbox]:checked`)).map(c => c.value);
+      const bolumler = [...new Set((kok.querySelector('#duzBolumler').value.match(/\d{4}/g) || []))];
+      const ozelKodlar = [...new Set((kok.querySelector('#duzOzelKodlar').value.match(/\d{4}/g) || []))];
+      const bt = {};
+      kok.querySelectorAll('[data-duz-bt]').forEach(inp => { bt[inp.dataset.duzBt] = parseInt(inp.value || '0', 10) || 0; });
+      const puanHam = kok.querySelector('#duzPuan').value.trim().replace(',', '.');
+      const payload = {
+        ad: kok.querySelector('#duzAd').value.trim(),
+        soyad: kok.querySelector('#duzSoyad').value.trim(),
+        cinsiyet: kok.querySelector('#duzCinsiyet').value,
+        dogum_tarihi: kok.querySelector('#duzDogum').value || null,
+        duzey: kok.querySelector('#duzDuzey').value,
+        kpss_puan: puanHam !== '' && !Number.isNaN(Number(puanHam)) ? Number(puanHam) : null,
+        tecrube_yil: parseInt(kok.querySelector('#duzTecrube').value || '0', 10) || 0,
+        bolumler,
+        bolum_tecrube: bt,
+        ehliyetler: secilen('duzEhliyetler'),
+        srcler: secilen('duzSrcler'),
+        guvenlik: kok.querySelector('#duzGuvenlik').value,
+        sertifikalar: secilen('duzSertifikalar'),
+        ozel_kodlar: ozelKodlar,
+        mail_bildirim: kok.querySelector('#duzMailBildirim').checked,
+        guncelleme: new Date().toISOString(),
+      };
+      const btn = kok.querySelector('#duzKaydetBtn');
+      const sBox = kok.querySelector('#duzSonuc');
+      btn.disabled = true; btn.textContent = '⏳ Kaydediliyor…';
+      sBox.className = 'adm-sonuc yuk'; sBox.textContent = '⏳ Supabase profili güncelleniyor…';
+      const curS = Hesap.sessionOku();
+      const res = await Hesap.sbIstek('PATCH', `/rest/v1/profiller?id=eq.${encodeURIComponent(uid)}`, payload, curS.access_token, { Prefer: 'return=representation' });
+      if (res.ok && Array.isArray(res.data) && res.data.length > 0) {
+        sBox.className = 'adm-sonuc ok';
+        sBox.textContent = '✅ Profil güncellendi! Liste yenileniyor…';
+        setTimeout(() => bind(root), 600);
+      } else {
+        sBox.className = 'adm-sonuc hata';
+        sBox.textContent = '❌ Güncellenemedi. Supabase SQL Editor\'de admin update politikasını (admin_hepsini_gunceller) çalıştırdığından emin ol.';
+        btn.disabled = false; btn.textContent = '💾 Değişiklikleri Kaydet';
+      }
+    });
 
     // Olay bağlamaları
     kok.querySelector('#ghKaydetBtn')?.addEventListener('click', () => {
