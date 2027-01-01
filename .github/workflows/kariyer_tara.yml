@@ -107,14 +107,7 @@ jobs:
           elif [ "$ISLEM" = "ozel_mail" ]; then
             python "$SDIR/bildirim_gonder.py" --ozel-alici "$IN_ALICI" --ozel-konu "$IN_KONU" --ozel-mesaj "$IN_MESAJ"
           elif [ "$ISLEM" = "telegram_test" ]; then
-            python -c '
-import os, requests, datetime
-tok, cid = os.environ.get("TELEGRAM_BOT_TOKEN",""), os.environ.get("TELEGRAM_CHAT_ID","")
-if not tok or not cid: raise SystemExit("Telegram secrets eksik")
-r = requests.post(f"https://api.telegram.org/bot{tok}/sendMessage", json={"chat_id": cid, "text": f"🛡️ AtamaLab GitHub Yönetim Paneli test bildirimi!\nSaat (UTC): {datetime.datetime.utcnow():%d.%m.%Y %H:%M:%S}"}, timeout=15)
-r.raise_for_status()
-print("Telegram test gönderildi.")
-'
+            python -c 'import os, requests, datetime; tok, cid = os.environ.get("TELEGRAM_BOT_TOKEN",""), os.environ.get("TELEGRAM_CHAT_ID",""); assert tok and cid, "Telegram secrets eksik"; r = requests.post(f"https://api.telegram.org/bot{tok}/sendMessage", json={"chat_id": cid, "text": f"🛡️ AtamaLab GitHub Yönetim Paneli test bildirimi!\nSaat (UTC): {datetime.datetime.utcnow():%d.%m.%Y %H:%M:%S}"}, timeout=15); r.raise_for_status(); print("Telegram test gönderildi.")'
           else
             EXTRA=""
             if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -135,19 +128,7 @@ print("Telegram test gönderildi.")
             fi
 
             # Sadece bu taramada yeni eklenen ilanların ID'lerini topla ve uygun kullanıcılara mail at
-            YENI_IDS=$(python -c '
-import json, sys
-ids = []
-for raw in sys.argv[1:]:
-    try:
-        d = json.loads(raw)
-        for item in d.get("eklenen_ozet") or []:
-            if item.get("id"):
-                ids.append(str(item["id"]))
-    except Exception:
-        pass
-print(",".join(ids))
-' "$KK_JSON" "$CSB_JSON")
+            YENI_IDS=$(python -c 'import json, sys; ids = []; [ids.append(str(i["id"])) for raw in sys.argv[1:] for i in (json.loads(raw).get("eklenen_ozet") or []) if isinstance(i, dict) and i.get("id")] if True else None; print(",".join(ids))' "$KK_JSON" "$CSB_JSON" 2>/dev/null || true)
             echo "Yeni ilan ID listesi: $YENI_IDS"
             if [ -n "$YENI_IDS" ] && [ -f "$SDIR/bildirim_gonder.py" ]; then
               python "$SDIR/bildirim_gonder.py" --gz-yol "$GZ" --ids "$YENI_IDS"
