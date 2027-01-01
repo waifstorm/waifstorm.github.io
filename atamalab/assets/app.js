@@ -23,13 +23,14 @@
 
   function render() {
     const { route, params, anchor } = parseHash();
-    const handler = Pages[route] || Pages[''];
+    const handler = Pages[route] || (route === 'hesap' ? Hesap.renderHesap : (route === 'bana-uygun' ? Hesap.renderBanaUygun : Pages['']));
     try {
       const res = handler(params);
       document.title = `${res.title} · AtamaLab`;
       setActiveNav(res.nav);
       appEl.innerHTML = res.html;
       bindPageWidgets(appEl);
+      if (typeof Hesap !== 'undefined') Hesap.bindWidgets(appEl);
       if (anchor) {
         const target = document.getElementById(anchor);
         if (target) target.scrollIntoView({ behavior: 'smooth' });

@@ -27,7 +27,8 @@
     <button class="menu-ac" aria-label="Menü" onclick="document.body.classList.toggle('menu-acik')">☰</button>
     <nav id="anaNav">
       <a href="#/" data-route="">Ana Sayfa</a>
-      <a href="#/puan" data-route="puan">Puanıma Göre Kadrolar</a>
+      <a href="#/bana-uygun" data-route="bana-uygun">Bana Uygun</a>
+      <a href="#/puan" data-route="puan">Puanıma Göre</a>
       <a href="#/bolum" data-route="bolum">Bölüm Analizi</a>
       <a href="#/en-cok" data-route="en-cok">En Çok Atananlar</a>
       <a href="#/karsilastir" data-route="karsilastir">Karşılaştır</a>
@@ -35,6 +36,7 @@
       <a href="#/yerlestirmeler" data-route="yerlestirmeler">Yerleştirmeler</a>
       <a href="#/nitelik" data-route="nitelik">Nitelik Kodları</a>
       <div class="tema-arac">
+        <a href="#/hesap" data-route="hesap" class="hesap-nav-btn" id="hesapNavBtn" title="Giriş Yap / Hesap Oluştur">👤 Giriş</a>
         <button type="button" class="palet-btn" title="Renk skalası ve tema" onclick="paletAcKapat(event)"><span class="palet-nokta"></span> Tema</button>
         <div class="palet-panel" id="paletPanel">
           <div class="palet-baslik">Renk Skalası</div>
@@ -74,6 +76,7 @@
 <script src="assets/db.js"></script>
 <script src="assets/ui.js"></script>
 <script src="assets/pages.js"></script>
+<script src="assets/hesap.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>

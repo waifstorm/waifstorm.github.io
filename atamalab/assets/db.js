@@ -8,7 +8,7 @@ const DUZEYLER = {
 const DB = (() => {
   let db = null;
   let cachedYillar = null;
-  const CACHE_NAME = 'kpss-db-cache-v6';
+  const CACHE_NAME = 'kpss-db-cache-20270101-0542';
   const DB_URL = 'data/kpss.sqlite.gz';
 
   async function decompressIfGzip(arrayBuffer) {

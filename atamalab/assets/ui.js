@@ -125,9 +125,18 @@ function basvuruDurumRozet(r) {
     } else {
       out += ` <span class="durum-rozet durum-bitti">⏹ Başvuru Bitti (${esc(tarihTrKisa(bitis))})</span>`;
     }
+  } else if ((r.kaynak || 'osym') === 'osym') {
+    const sonucVar = Number(r.yerlesen || 0) > 0 || r.taban != null || r.min != null;
+    if (sonucVar) {
+      out += ' <span class="durum-rozet durum-bitti">⏹ Başvuru Bitti · Sonuçlandı</span>';
+    } else {
+      out += ' <span class="durum-rozet durum-acik">⏳ Kılavuz Yayında · Sonuç Bekleniyor</span>';
+    }
   }
   if ((r.ekleyen || 'manuel') === 'bot') {
     out += ' <span class="durum-rozet durum-bot" data-tip="Otomatik Kariyer Kapısı tarama botu tarafından eklendi">Bot</span>';
+  } else if ((r.ekleyen || 'manuel') === 'csb') {
+    out += ' <span class="durum-rozet durum-csb" data-tip="ÇŞB Yerel Yönetimler (yerelyonetimler.csb.gov.tr) belediye ilanından eklendi">Yerel Yönetimler ÇŞB</span>';
   }
   return out;
 }

@@ -157,7 +157,144 @@ def sema_hazirla(db):
     db.execute("CREATE INDEX IF NOT EXISTS ix_yerl_kaynak ON yerlestirme(kaynak, yil)")
     db.execute("CREATE INDEX IF NOT EXISTS ix_yerl_ekleyen ON yerlestirme(ekleyen)")
     db.execute("CREATE INDEX IF NOT EXISTS ix_yerl_guid ON yerlestirme(kaynak_guid)")
+
+    kcols = {r[1] for r in db.execute("PRAGMA table_info(kadro)")}
+    if "min_puan" not in kcols:
+        db.execute("ALTER TABLE kadro ADD COLUMN min_puan REAL")
+    if "yas_max" not in kcols:
+        db.execute("ALTER TABLE kadro ADD COLUMN yas_max INTEGER")
+    if "dogum_min" not in kcols:
+        db.execute("ALTER TABLE kadro ADD COLUMN dogum_min TEXT")
+    if "dogum_max" not in kcols:
+        db.execute("ALTER TABLE kadro ADD COLUMN dogum_max TEXT")
+    if "tecrube_yil" not in kcols:
+        db.execute("ALTER TABLE kadro ADD COLUMN tecrube_yil INTEGER")
     db.commit()
+
+
+def _tarih_iso(g, a, y):
+    try:
+        gg, aa, yy = int(g), int(a), int(y)
+        if 1940 <= yy <= 2025 and 1 <= aa <= 12 and 1 <= gg <= 31:
+            return f"{yy:04d}-{aa:02d}-{gg:02d}"
+    except Exception:
+        pass
+    return None
+
+
+def sart_cikar(metin):
+    """İlan metninden yaş sınırı, doğum tarihi aralığı, min KPSS puanı ve özel nitelik kodlarını çıkarır."""
+    f = fold(metin)
+    ham = metin or ""
+    dogum_min = None
+    dogum_max = None
+    yas_max = None
+    min_puan = None
+    tecrube_yil = None
+    ek_kod = set()
+
+    # 1. Doğum tarihi aralığı (örn: 01.01.1992-01.01.2002 tarihleri arasında doğmuş olmak)
+    m = re.search(
+        r"(\d{1,2})[./](\d{1,2})[./](19\d\d|20\d\d)\s*[-–]\s*(\d{1,2})[./](\d{1,2})[./](19\d\d|20\d\d)\s*tarih\w*\s*aras\w*\s*do[gğ]mu[sş]",
+        ham,
+        flags=re.I,
+    )
+    if m:
+        t1 = _tarih_iso(m.group(1), m.group(2), m.group(3))
+        t2 = _tarih_iso(m.group(4), m.group(5), m.group(6))
+        if t1 and t2:
+            dogum_min, dogum_max = (t1, t2) if t1 <= t2 else (t2, t1)
+
+    # Tek yönlü doğum tarihi (örn: 01.01.1996 ve sonrası doğmuş olmak)
+    if not dogum_min:
+        m2 = re.search(
+            r"(\d{1,2})[./](\d{1,2})[./](19\d\d|20\d\d)\s*(?:tarih\w*\s*)?(?:ve\s*)?sonra\w*\s*do[gğ]mu[sş]",
+            ham,
+            flags=re.I,
+        )
+        if m2:
+            dogum_min = _tarih_iso(m2.group(1), m2.group(2), m2.group(3))
+
+    # 2. Yaş üst sınırı (örn: 30 yaşını doldurmamış, 35 yaşından gün almamış, 35 yaşını geçmemiş)
+    ym = re.search(
+        r"\b(2[0-9]|3[0-9]|4[0-5])\s*yas(?:ini|indan)\s*(?:doldurmamis|gecmemis|bitirmemis|asmamis|gun almamis)",
+        f,
+    )
+    if not ym:
+        ym = re.search(r"en fazla\s*(2[0-9]|3[0-9]|4[0-5])\s*yas", f)
+    if ym:
+        yas_max = int(ym.group(1))
+
+    # 3. Minimum KPSS puanı (örn: KPSS/P93 puan türünden en az 60 puan / 70 ve üzeri puan)
+    pm = re.search(
+        r"kpss[^.\n]{0,80}?(?:en az\s*(\d{2,3})|(\d{2,3})\s*(?:ve uzeri|puan ve uzeri|taban puan))",
+        f,
+    )
+    if pm:
+        val = int(pm.group(1) or pm.group(2))
+        if 40 <= val <= 100:
+            min_puan = float(val)
+
+    # 3b. Mesleki tecrübe / SGK deneyim yılı (örn: alanında 2 (iki) yıl tecrübeye sahip olmak, en az 1 yıl çalışmış olmak)
+    tm = re.search(
+        r"(?:en az\s*)?(\d{1,2})\s*(?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on)?\s*(?:yil|sene)\s*(?:ve uzeri\s*)?(?:mesleki\s*)?(?:is\s*)?(?:tecrube|deneyim|calismis|hizmet)",
+        f,
+    )
+    if not tm:
+        tm = re.search(
+            r"(?:alaninda|mesleginde|mezuniyet sonrasi|sgk)[^.\n]{0,55}?(\d{1,2})\s*(?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on)?\s*(?:yil|sene)\s*(?:tecrube|deneyim|calis)",
+            f,
+        )
+    if tm:
+        ty = int(tm.group(1))
+        if 1 <= ty <= 15:
+            tecrube_yil = ty
+    elif re.search(r"(?:en az\s*)?(?:90|180|6)\s*(?:gun|ay)\s*(?:mesleki\s*)?(?:tecrube|deneyim|calismis|sgk)", f):
+        tecrube_yil = 1
+
+    # 4. Metindeki özel şartları ÖSYM özel nitelik kodlarına dönüştür
+    if "ozel guvenlik" in f or "5188 sayili" in f:
+        ek_kod.add("6551")
+        ek_kod.add("7303")
+        if "silahli" in f and "silahsiz" not in f:
+            ek_kod.add("7304")
+    if re.search(r"\berkek\s+(?:aday|olmak|personel)\b|\bcinsiyeti\s+erkek\b", f) and "kadin" not in f:
+        ek_kod.add("1101")
+    if re.search(r"\bkadin\s+(?:aday|olmak|personel)\b|\bcinsiyeti\s+kadin\b", f) and "erkek" not in f:
+        ek_kod.add("1103")
+
+    eh_harita = [
+        (r"\bb\s*sinifi\s*(?:surucu|ehliyet)", "6506"),
+        (r"\bbe\s*sinifi\s*(?:surucu|ehliyet)", "6507"),
+        (r"\bc1\s*sinifi\s*(?:surucu|ehliyet)", "6508"),
+        (r"\bc\s*sinifi\s*(?:surucu|ehliyet)", "6510"),
+        (r"\bce\s*sinifi\s*(?:surucu|ehliyet)", "6511"),
+        (r"\bd1\s*sinifi\s*(?:surucu|ehliyet)", "6512"),
+        (r"\bd\s*sinifi\s*(?:surucu|ehliyet)", "6514"),
+        (r"\bde\s*sinifi\s*(?:surucu|ehliyet)", "6517"),
+        (r"\bg\s*sinifi\s*(?:surucu|ehliyet)", "6516"),
+    ]
+    for pat, kod in eh_harita:
+        if re.search(pat, f):
+            ek_kod.add(kod)
+
+    if "bilgisayar isletmenligi sertifika" in f:
+        ek_kod.add("6225")
+    if "dogalgaz kalorifer" in f:
+        ek_kod.add("6251")
+    elif "kalorifer atesciligi" in f or "kalorifer yakma" in f:
+        ek_kod.add("6297")
+    if "ascilik sertifika" in f:
+        ek_kod.add("6205")
+
+    return {
+        "min_puan": min_puan,
+        "yas_max": yas_max,
+        "dogum_min": dogum_min,
+        "dogum_max": dogum_max,
+        "tecrube_yil": tecrube_yil,
+        "ek_kodlar": sorted(ek_kod),
+    }
 
 
 def gz_guncelle(db_yol=DB_YOL, gz_yol=GZ_YOL):
@@ -366,6 +503,9 @@ def tara_ve_ekle(rapor_only=False, sessiz=False, tetikleyen="otomatik", db_yol=D
             nitler = nitelik_eslestir(metin, duzey, sirali, gecerli_kodlar)
             if not nitler and duzey:
                 nitler = UNVAN_YEDEK.get((duzey, unvan_f), [])
+            sartlar = sart_cikar(metin + " " + unvan)
+            if sartlar["ek_kodlar"]:
+                nitler = sorted(set(nitler) | set(sartlar["ek_kodlar"]))
 
             for idx_k, k in enumerate(kont_list, 1):
                 adet = int(k.get("kontenjan") or 0)
@@ -390,6 +530,11 @@ def tara_ve_ekle(rapor_only=False, sessiz=False, tetikleyen="otomatik", db_yol=D
                     "ilce": ilce_ad,
                     "adet": adet,
                     "nitelikler": nitler,
+                    "min_puan": sartlar["min_puan"],
+                    "yas_max": sartlar["yas_max"],
+                    "dogum_min": sartlar["dogum_min"],
+                    "dogum_max": sartlar["dogum_max"],
+                    "tecrube_yil": sartlar["tecrube_yil"],
                 })
 
         if not kadro_satirlari:
@@ -422,12 +567,14 @@ def tara_ve_ekle(rapor_only=False, sessiz=False, tetikleyen="otomatik", db_yol=D
                 ara = fold(" ".join(filter(None, [k["kod"], k["kurum"], k["unvan"], k["il"], k["ilce"], nit_str])))
                 kc = db.execute(
                     """INSERT INTO kadro(yerlestirme_id, kod, duzey, kurum, unvan, teskilat, istihdam, il, ilce,
-                                         sinif, derece, adet, kontenjan, yerlesen, bos, taban, tavan, nitelikler, ara)
-                       VALUES(?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL, NULL, ?, ?, 0, 0, NULL, NULL, ?, ?)""",
+                                         sinif, derece, adet, kontenjan, yerlesen, bos, taban, tavan, nitelikler, ara,
+                                         min_puan, yas_max, dogum_min, dogum_max, tecrube_yil)
+                       VALUES(?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL, NULL, ?, ?, 0, 0, NULL, NULL, ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         yerl_id, k["kod"], k["duzey"], k["kurum"], k["unvan"],
                         k["istihdam"], k["il"], k["ilce"],
                         k["adet"], k["adet"], nit_str, ara,
+                        k["min_puan"], k["yas_max"], k["dogum_min"], k["dogum_max"], k["tecrube_yil"],
                     ),
                 )
                 kid = kc.lastrowid
