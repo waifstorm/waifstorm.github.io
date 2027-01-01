@@ -13,6 +13,12 @@ on:
         type: choice
         options:
           - tara
+          - tara_kk
+          - tara_csb
+          - uygun_mail_hepsi
+          - uygun_mail_tek
+          - ozel_mail
+          - telegram_test
           - temizle
           - csb_temizle
       telegram:
@@ -20,6 +26,21 @@ on:
         required: false
         default: true
         type: boolean
+      alici:
+        description: 'Alıcı e-posta (veya HEPSI)'
+        required: false
+        default: ''
+        type: string
+      konu:
+        description: 'Özel e-posta konusu'
+        required: false
+        default: ''
+        type: string
+      mesaj:
+        description: 'Özel e-posta mesajı'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -39,10 +60,18 @@ jobs:
       - name: Bağımlılıkları yükle
         run: pip install --quiet requests beautifulsoup4
 
-      - name: Kariyer Kapısı botunu çalıştır
+      - name: AtamaLab bot / e-posta işlemini çalıştır
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SMTP_EMAIL: ${{ secrets.SMTP_EMAIL }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          IN_ISLEM: ${{ inputs.islem }}
+          IN_TELEGRAM: ${{ inputs.telegram }}
+          IN_ALICI: ${{ inputs.alici }}
+          IN_KONU: ${{ inputs.konu }}
+          IN_MESAJ: ${{ inputs.mesaj }}
         run: |
           if [ -f "atamalab/scripts/kariyer_guncel_bot.py" ]; then
             BOT="atamalab/scripts/kariyer_guncel_bot.py"
@@ -64,23 +93,64 @@ jobs:
             exit 1
           fi
 
-          if [ "${{ inputs.islem }}" = "temizle" ]; then
+          SDIR="$(dirname "$BOT")"
+          ISLEM="${IN_ISLEM:-tara}"
+
+          if [ "$ISLEM" = "temizle" ]; then
             python "$BOT" --temizle --gz-yol "$GZ" --dbjs-yol "$DBJS"
-          elif [ "${{ inputs.islem }}" = "csb_temizle" ]; then
-            CSB="$(dirname "$BOT")/csb_yerel_bot.py"
-            python "$CSB" --temizle --gz-yol "$GZ" --dbjs-yol "$DBJS"
+          elif [ "$ISLEM" = "csb_temizle" ]; then
+            python "$SDIR/csb_yerel_bot.py" --temizle --gz-yol "$GZ" --dbjs-yol "$DBJS"
+          elif [ "$ISLEM" = "uygun_mail_hepsi" ]; then
+            python "$SDIR/bildirim_gonder.py" --gz-yol "$GZ"
+          elif [ "$ISLEM" = "uygun_mail_tek" ]; then
+            python "$SDIR/bildirim_gonder.py" --gz-yol "$GZ" --test-email "$IN_ALICI"
+          elif [ "$ISLEM" = "ozel_mail" ]; then
+            python "$SDIR/bildirim_gonder.py" --ozel-alici "$IN_ALICI" --ozel-konu "$IN_KONU" --ozel-mesaj "$IN_MESAJ"
+          elif [ "$ISLEM" = "telegram_test" ]; then
+            python -c '
+import os, requests, datetime
+tok, cid = os.environ.get("TELEGRAM_BOT_TOKEN",""), os.environ.get("TELEGRAM_CHAT_ID","")
+if not tok or not cid: raise SystemExit("Telegram secrets eksik")
+r = requests.post(f"https://api.telegram.org/bot{tok}/sendMessage", json={"chat_id": cid, "text": f"🛡️ AtamaLab GitHub Yönetim Paneli test bildirimi!\nSaat (UTC): {datetime.datetime.utcnow():%d.%m.%Y %H:%M:%S}"}, timeout=15)
+r.raise_for_status()
+print("Telegram test gönderildi.")
+'
           else
             EXTRA=""
             if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
               EXTRA="--manuel"
-              if [ "${{ inputs.telegram }}" = "false" ]; then
+              if [ "$IN_TELEGRAM" = "false" ]; then
                 EXTRA="$EXTRA --sessiz"
               fi
             fi
-            python "$BOT" --gz-yol "$GZ" --dbjs-yol "$DBJS" $EXTRA
-            CSB="$(dirname "$BOT")/csb_yerel_bot.py"
-            if [ -f "$CSB" ]; then
-              python "$CSB" --gz-yol "$GZ" --dbjs-yol "$DBJS" $EXTRA
+            KK_JSON="{}"
+            CSB_JSON="{}"
+            if [ "$ISLEM" = "tara" ] || [ "$ISLEM" = "tara_kk" ]; then
+              KK_JSON=$(python "$BOT" --gz-yol "$GZ" --dbjs-yol "$DBJS" --json $EXTRA | tail -n 1)
+              echo "KK: $KK_JSON"
+            fi
+            if ([ "$ISLEM" = "tara" ] || [ "$ISLEM" = "tara_csb" ]) && [ -f "$SDIR/csb_yerel_bot.py" ]; then
+              CSB_JSON=$(python "$SDIR/csb_yerel_bot.py" --gz-yol "$GZ" --dbjs-yol "$DBJS" --json $EXTRA | tail -n 1)
+              echo "CSB: $CSB_JSON"
+            fi
+
+            # Sadece bu taramada yeni eklenen ilanların ID'lerini topla ve uygun kullanıcılara mail at
+            YENI_IDS=$(python -c '
+import json, sys
+ids = []
+for raw in sys.argv[1:]:
+    try:
+        d = json.loads(raw)
+        for item in d.get("eklenen_ozet") or []:
+            if item.get("id"):
+                ids.append(str(item["id"]))
+    except Exception:
+        pass
+print(",".join(ids))
+' "$KK_JSON" "$CSB_JSON")
+            echo "Yeni ilan ID listesi: $YENI_IDS"
+            if [ -n "$YENI_IDS" ] && [ -f "$SDIR/bildirim_gonder.py" ]; then
+              python "$SDIR/bildirim_gonder.py" --gz-yol "$GZ" --ids "$YENI_IDS"
             fi
           fi
 
