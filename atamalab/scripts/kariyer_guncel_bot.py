@@ -39,15 +39,12 @@ AYAR_YOL = KOK / "bot_ayar.json"
 LOG_YOL = KOK / "bot_son_tarama.json"
 PROXY_YOL = KOK / "tr_proxies.txt"
 
-PROXY_API_URL = (
-    "https://api.proxyscrape.com/v2/"
-    "?request=displayproxies"
-    "&protocol=http"
-    "&timeout=10000"
-    "&country=TR"
-    "&ssl=yes"
-    "&anonymity=all"
-)
+PROXY_KAYNAKLARI = [
+    "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=10000&country=TR&ssl=all&anonymity=all",
+    "https://www.proxy-list.download/api/v1/get?type=https&country=TR",
+    "https://www.proxy-list.download/api/v1/get?type=http&country=TR",
+]
+GEONODE_TR_URL = "https://proxylist.geonode.com/api/proxy-list?country=TR&limit=100&page=1&sort_by=lastChecked&sort_type=desc"
 
 # Mevcut yüksek doğruluklu ayrıştırıcıyı kariyer_ekle.py'den al
 sys.path.insert(0, str(KOK))
@@ -109,9 +106,9 @@ ATLA_UNVAN_BOT = (
 
 
 class TRProxyYoneticisi:
-    """Sadece Kariyer Kapısı istekleri için otomatik TR HTTPS proxy yöneticisi."""
+    """Sadece Kariyer Kapısı ve ÇŞB istekleri için çok kaynaklı otomatik TR HTTPS proxy yöneticisi."""
 
-    def __init__(self, proxy_yol=PROXY_YOL, max_yenileme=3, bekleme_sn=8):
+    def __init__(self, proxy_yol=PROXY_YOL, max_yenileme=8, bekleme_sn=6):
         self.proxy_yol = Path(proxy_yol)
         self.max_yenileme = max_yenileme
         self.bekleme_sn = bekleme_sn
@@ -139,29 +136,51 @@ class TRProxyYoneticisi:
     def _tek_test(proxy):
         p = {"http": f"http://{proxy}", "https": f"http://{proxy}"}
         try:
-            r = requests.get("https://httpbin.org/ip", proxies=p, timeout=5)
-            if r.status_code == 200:
+            r = requests.get("https://api.ipify.org", proxies=p, timeout=7)
+            if r.status_code == 200 and r.text.strip():
                 return proxy
         except requests.RequestException:
             pass
         return None
 
-    def yenile(self):
-        self._log("Yeni TR HTTPS proxyleri aranıyor...")
+    def _kaynaklardan_topla(self):
+        adaylar = set()
+        for url in PROXY_KAYNAKLARI:
+            try:
+                r = requests.get(url, timeout=10)
+                if r.status_code == 200:
+                    for line in r.text.splitlines():
+                        line = line.strip()
+                        if re.match(r"^\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}$", line):
+                            adaylar.add(line)
+            except requests.RequestException:
+                pass
+
+        # GeoNode JSON kaynağı
         try:
-            r = requests.get(PROXY_API_URL, timeout=10)
-            r.raise_for_status()
-            ham = [s.strip() for s in r.text.splitlines() if s.strip()]
-        except requests.RequestException as e:
-            self._log(f"Proxy listesi çekilemedi: {e}")
-            return []
+            r = requests.get(GEONODE_TR_URL, timeout=10)
+            if r.status_code == 200:
+                for item in r.json().get("data", []):
+                    ip = item.get("ip")
+                    port = item.get("port")
+                    protos = [p.lower() for p in (item.get("protocols") or [])]
+                    if ip and port and any(p in ("http", "https") for p in protos):
+                        adaylar.add(f"{ip}:{port}")
+        except Exception:
+            pass
 
+        return list(adaylar)
+
+    def yenile(self):
+        self._log("Çoklu kaynaktan yeni TR HTTPS proxyleri aranıyor...")
+        ham = self._kaynaklardan_topla()
         if not ham:
-            self._log("API'den TR proxy dönmedi.")
+            self._log("Hiçbir kaynaktan TR proxy dönmedi.")
             return []
 
+        self._log(f"{len(ham)} aday TR proxy bulundu, test ediliyor...")
         calisan = []
-        with ThreadPoolExecutor(max_workers=20) as ex:
+        with ThreadPoolExecutor(max_workers=30) as ex:
             for sonuc in ex.map(self._tek_test, ham):
                 if sonuc:
                     calisan.append(sonuc)
@@ -173,7 +192,7 @@ class TRProxyYoneticisi:
             self._dosyaya_yaz(calisan)
             self._log(f"{len(calisan)} çalışan TR proxy bulundu ve kaydedildi.")
         else:
-            self._log("Çalışan TR proxy bulunamadı.")
+            self._log("Test edilen proxylerden çalışan çıkmadı.")
         return calisan
 
     def post(self, session, url, json_data=None, timeout=25):
@@ -186,7 +205,6 @@ class TRProxyYoneticisi:
                     time.sleep(self.bekleme_sn)
                 self.yenile()
 
-            # Önce son çalışan aktif proxy'yi dene, olmazsa havuzdakileri tüket
             adaylar = []
             if self.aktif_proxy:
                 adaylar.append(self.aktif_proxy)
@@ -203,7 +221,6 @@ class TRProxyYoneticisi:
                 except requests.RequestException as e:
                     self._log(f"{proxy} hata ({type(e).__name__}), değiştiriliyor...")
 
-                # Çalışmayan proxy'yi havuzdan çıkar
                 if self.aktif_proxy == proxy:
                     self.aktif_proxy = None
                 if proxy in self.havuz:
