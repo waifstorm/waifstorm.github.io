@@ -7,8 +7,8 @@ on:
     - cron: '17 22 * * *'
     # 2) Öğlen 13:23 TR (10:23 UTC) — sabah yayımlanan ilanları aynı gün yakalar
     - cron: '23 10 * * *'
-    # Test: Sabah 06:40 TR (03:40 UTC)
-    - cron: '40 3 * * *'
+    # Test: Sabah 07:08 TR (04:08 UTC)
+    - cron: '8 4 * * *'
   workflow_dispatch:
     inputs:
       islem:
