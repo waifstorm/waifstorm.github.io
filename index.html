@@ -23,7 +23,7 @@
 <body>
   <svg id="clip-paths" width="0" height="0" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g></g></svg>
   <div class="yt-bg" id="yt-bg" aria-hidden="true">
-    <div id="yt-player"></div>
+    <video id="bg-video" playsinline preload="metadata" disablepictureinpicture></video>
   </div>
   <div class="yt-bg-karartma" aria-hidden="true"></div>
   <div class="arka-isik" aria-hidden="true"></div>
@@ -214,39 +214,42 @@
   <script src="js/mv.es5.js"></script>
   <script>
     (function () {
-      // Şarkı listesi — yeni şarkı eklemek için { id: 'YOUTUBE_ID', baslangic: SANIYE } satırı ekle
+      var BASE = 'https://github.com/waifstorm/waifstorm.github.io/releases/download/music/';
+      // Şarkı listesi — %100 reklamsız direkt MP4 (GitHub Releases)
       var SARKILAR = [
-        { id: 'p4bZ6RIW5ms', baslangic: 0 },   // 0:00 (Varsayılan açılış)
-        { id: 'VynjIlqKcM0', baslangic: 26 },  // 0:26
-        { id: '0THu1FExdek', baslangic: 82 },  // 1:22
-        { id: 'C-CQwqSUw9M', baslangic: 23 },  // 0:23
-        { id: '81LJJFASh-I', baslangic: 55 },  // 0:55
-        { id: 'zU2_jPxz9q4', baslangic: 58 },  // 0:58
-        { id: 'mQWlajA4ys0', baslangic: 135 }, // 2:15
-        { id: '4-6En3bf5TY', baslangic: 68 },  // 1:08
-        { id: 'ZBhuGP6__qI', baslangic: 50 },  // 0:50
-        { id: 'WgoVgSOuReY', baslangic: 55 },  // 0:55
-        { id: '8alCNUrs4_A', baslangic: 23 },  // 0:23
-        { id: 'VmtrtoyXiIg', baslangic: 9 },   // 0:09
-        { id: 'a5SBkq0-T04', baslangic: 18 },  // 0:18
-        { id: 'gC0z1lzR4xo', baslangic: 25 },  // 0:25
-        { id: 'N0DaGEo6uEI', baslangic: 45 },  // 0:45
-        { id: 'TKmh5VhMpp8', baslangic: 36 },  // 0:36
-        { id: 'JfS1fT0FeDI', baslangic: 29 },  // 0:29
-        { id: 'syAlVbm_YQ0', baslangic: 0 },   // 0:00
-        { id: 'wMdnGwOuhoI', baslangic: 43 },  // 0:43
-        { id: 'XOk2PauYFcY', baslangic: 11 },  // 0:11
-        { id: 'l9i-0AX5sdo', baslangic: 70 },  // 1:10
-        { id: 'qgd7yfCkR7c', baslangic: 10 },  // 0:10
-        { id: 'V_tACrGT7vo', baslangic: 9 }    // 0:09
+        { dosya: '01.-.Wesh.Wesh.-.Sen.Yenildigim.Tek.Savastin.4k.Edit.mp4', baslangic: 0 },   // 0:00 (Varsayılan açılış)
+        { dosya: '02.-.DON.XHONI.-.TRUST.ME.mp4', baslangic: 26 },                            // 0:26
+        { dosya: '03.-.Lin.Pesto.-.Maazallah.Yanani.Gorur.Allah.mp4', baslangic: 82 },        // 1:22
+        { dosya: '04.-.KANSU.balG.-.NADIR.SEN.BIRAZ.TEHLIKELISIN.Official.Music.Video.mp4', baslangic: 23 }, // 0:23
+        { dosya: '05.-.ALIZADE.BEGE.-.24.7.Official.Music.Video.mp4', baslangic: 55 },        // 0:55
+        { dosya: '06.-.Ara.-.Zeynep.Bastik.Paro.Official.ZB.Version.Music.Video.mp4', baslangic: 58 }, // 0:58
+        { dosya: '07.-.Bedo.ft.Patron.-.Olebilirim.Official.Video.mp4', baslangic: 135 },     // 2:15
+        { dosya: '08.-.Wegh.-.Geri.Ver.Official.Music.Video.mp4', baslangic: 68 },            // 1:08
+        { dosya: '09.-.Ayse.Hatun.Onal.-.Olay.mp4', baslangic: 50 },                          // 0:50
+        { dosya: '10.-.Elif.Buse.Dogan.-.Yangin.Yeri.Official.Video.mp4', baslangic: 55 },    // 0:55
+        { dosya: '11.-.madrigal-.seni.dert.etmeler.ayca.ozefe.cover.mp4', baslangic: 23 },    // 0:23
+        { dosya: '12.-.Sam.Lacin.-.Kendine.Iyi.Bak.mp4', baslangic: 9 },                      // 0:09
+        { dosya: '13.-.FloyyMenor.Cris.MJ.-.Gata.Only.mp4', baslangic: 18 },                  // 0:18
+        { dosya: '14.-.POIZI.-.HAINSIN.Offical.Music.Video.mp4', baslangic: 25 },             // 0:25
+        { dosya: '15.-.Ayca.Ozefe.-.Baska.Dunyaya.Official.Video.mp4', baslangic: 45 },       // 0:45
+        { dosya: '16.-.Mabel.Matiz.-.Fan.mp4', baslangic: 36 },                               // 0:36
+        { dosya: '17.-.Lia.Shine.-.Ben.Gibi.Bakmaz.Official.Music.Video.mp4', baslangic: 29 },// 0:29
+        { dosya: '18.-.Ati242.-.Sonen.Sigaralar.Official.Video.mp4', baslangic: 0 },          // 0:00
+        { dosya: '19.-.Mavi.Gri.-.Ilac.Ol.Yaralarima.mp4', baslangic: 43 },                   // 0:43
+        { dosya: '20.-.Goksel.Ipekci.-.Ben.Gibi.mp4', baslangic: 11 },                        // 0:11
+        { dosya: '21.-.Seksendort.-.Kendime.Yalan.Soyledim.Official.Video.mp4', baslangic: 70 }, // 1:10
+        { dosya: '22.-.M.Lisa.-.DAMLALAR.mp4', baslangic: 10 },                               // 0:10
+        { dosya: '23.-.Ate.-.Diger.Yarim.Official.Video.mp4', baslangic: 9 }                  // 0:09
       ];
 
       var aktifIndex = 0;
       var bozuklar = {};
-      var player = null;
       var sesAcik = false;
       var manuelSecim = false;
       var sonSes = 33;
+      var bekleyenBaslangic = 0;
+
+      var video = document.getElementById('bg-video');
       var bgEl = document.getElementById('yt-bg');
       var kontrolEl = document.getElementById('ses-kontrol');
       var btnEl = document.getElementById('ses-btn');
@@ -266,22 +269,57 @@
           sonSes = Math.max(0, Math.min(100, Math.round(seviye)));
         }
         sesAcik = acik && sonSes > 0;
-        if (player) {
-          try {
-            if (sesAcik) {
-              player.unMute();
-              player.setVolume(sonSes);
-              player.playVideo();
-            } else {
-              player.mute();
-            }
-          } catch (e) {}
+        if (video) {
+          video.volume = sonSes / 100;
+          video.muted = !sesAcik;
+          if (sesAcik && video.paused) {
+            var p = video.play();
+            if (p && p.catch) p.catch(function () {});
+          }
         }
         uiGuncelle();
       }
 
+      function sarkiYukle(idx, sesliDene) {
+        if (!video || !SARKILAR[idx]) return;
+        aktifIndex = idx;
+        var sarki = SARKILAR[idx];
+        bekleyenBaslangic = sarki.baslangic || 0;
+        if (bgEl) bgEl.classList.remove('hazir');
+
+        video.src = BASE + sarki.dosya;
+        video.load();
+
+        var oynat = function () {
+          video.volume = sonSes / 100;
+          if (sesliDene && (!manuelSecim || sesAcik) && sonSes > 0) {
+            video.muted = false;
+            var p = video.play();
+            if (p && p.then) {
+              p.then(function () {
+                sesAcik = true;
+                uiGuncelle();
+                dinleyicileriKaldir();
+              }).catch(function () {
+                // Tarayıcı sesli otomatik oynatmayı engellediyse sessiz başlat, ilk tıklamada aç
+                video.muted = true;
+                sesAcik = false;
+                uiGuncelle();
+                var p2 = video.play();
+                if (p2 && p2.catch) p2.catch(function () {});
+              });
+            }
+          } else {
+            video.muted = !sesAcik;
+            var p3 = video.play();
+            if (p3 && p3.catch) p3.catch(function () {});
+          }
+        };
+        oynat();
+      }
+
       function rastgeleSarkiCal() {
-        if (!player || !SARKILAR.length) return;
+        if (!SARKILAR.length) return;
         var adaylar = [];
         for (var i = 0; i < SARKILAR.length; i++) {
           if (!bozuklar[i] && i !== aktifIndex) adaylar.push(i);
@@ -293,35 +331,22 @@
         }
         if (!adaylar.length) return;
 
-        aktifIndex = adaylar[Math.floor(Math.random() * adaylar.length)];
-        var sarki = SARKILAR[aktifIndex];
-        if (bgEl) bgEl.classList.remove('hazir');
-        try {
-          player.loadVideoById({
-            videoId: sarki.id,
-            startSeconds: sarki.baslangic
-          });
-          if (!sesAcik && !manuelSecim) {
-            sesAcik = true;
-            if (sonSes <= 0) sonSes = 33;
-            player.unMute();
-            player.setVolume(sonSes);
-            uiGuncelle();
-          } else if (sesAcik) {
-            player.unMute();
-            player.setVolume(sonSes);
-          }
-        } catch (err) {}
+        var yeni = adaylar[Math.floor(Math.random() * adaylar.length)];
+        if (!sesAcik && !manuelSecim) {
+          sesAcik = true;
+          if (sonSes <= 0) sonSes = 33;
+          uiGuncelle();
+        }
+        sarkiYukle(yeni, true);
       }
 
       function etkilesimleAc(e) {
         if (kontrolEl && e && e.target && kontrolEl.contains(e.target)) return;
-        if (manuelSecim || sesAcik || !player) return;
+        if (manuelSecim || sesAcik || !video) return;
         dinleyicileriKaldir();
         sesiUygula(true, sonSes > 0 ? sonSes : 33);
       }
 
-      // Sadece tarayıcıların gerçek kullanıcı etkileşimi saydığı olaylar (scroll/wheel pause-play döngüsü yaratmaz)
       var olaylar = ['pointerdown', 'click', 'touchstart', 'keydown'];
       function dinleyicileriKaldir() {
         olaylar.forEach(function (ev) {
@@ -331,6 +356,24 @@
       olaylar.forEach(function (ev) {
         window.addEventListener(ev, etkilesimleAc, { passive: true });
       });
+
+      if (video) {
+        video.addEventListener('loadedmetadata', function () {
+          if (bekleyenBaslangic > 0 && (!video.duration || bekleyenBaslangic < video.duration - 1)) {
+            try { video.currentTime = bekleyenBaslangic; } catch (e) {}
+          }
+        });
+        video.addEventListener('playing', function () {
+          if (bgEl) bgEl.classList.add('hazir');
+        });
+        video.addEventListener('ended', function () {
+          rastgeleSarkiCal();
+        });
+        video.addEventListener('error', function () {
+          bozuklar[aktifIndex] = true;
+          rastgeleSarkiCal();
+        });
+      }
 
       if (btnEl) {
         btnEl.addEventListener('click', function (e) {
@@ -373,92 +416,7 @@
       }
 
       uiGuncelle();
-
-      window.onYouTubeIframeAPIReady = function () {
-        var ilk = SARKILAR[aktifIndex];
-        player = new YT.Player('yt-player', {
-          videoId: ilk.id,
-          playerVars: {
-            autoplay: 1,
-            mute: 0,
-            start: ilk.baslangic,
-            controls: 0,
-            disablekb: 1,
-            fs: 0,
-            modestbranding: 1,
-            rel: 0,
-            iv_load_policy: 3,
-            playsinline: 1,
-            origin: window.location.origin
-          },
-          events: {
-            onReady: function (e) {
-              try {
-                e.target.setVolume(sonSes);
-                e.target.unMute();
-                e.target.seekTo(ilk.baslangic, true);
-                e.target.playVideo();
-              } catch (err) {}
-
-              setTimeout(function () {
-                if (manuelSecim) return;
-                var durum = -1;
-                var sessizMi = true;
-                try {
-                  durum = e.target.getPlayerState();
-                  sessizMi = e.target.isMuted();
-                } catch (err) {}
-
-                if (durum === YT.PlayerState.PLAYING && !sessizMi) {
-                  sesAcik = true;
-                  uiGuncelle();
-                  dinleyicileriKaldir();
-                  if (bgEl) bgEl.classList.add('hazir');
-                } else {
-                  try {
-                    e.target.mute();
-                    e.target.playVideo();
-                  } catch (err) {}
-                  sesAcik = false;
-                  uiGuncelle();
-                  setTimeout(function () {
-                    if (bgEl) bgEl.classList.add('hazir');
-                  }, 300);
-                }
-              }, 500);
-            },
-            onStateChange: function (e) {
-              if (e.data === YT.PlayerState.PLAYING) {
-                setTimeout(function () {
-                  if (bgEl) bgEl.classList.add('hazir');
-                }, 220);
-                try {
-                  if (!e.target.isMuted()) {
-                    sesAcik = true;
-                    uiGuncelle();
-                    dinleyicileriKaldir();
-                  }
-                } catch (err) {}
-              } else if (e.data === YT.PlayerState.ENDED) {
-                rastgeleSarkiCal();
-              }
-            },
-            onError: function (e) {
-              // Video gömme (embed) kısıtlıysa veya oynatılamıyorsa bozuk olarak işaretle ve sıradaki sağlam şarkıya geç
-              var hatali = SARKILAR[aktifIndex];
-              if (hatali && window.console) {
-                console.warn('YouTube video oynatılamadı (kod ' + e.data + '):', hatali.id);
-              }
-              bozuklar[aktifIndex] = true;
-              rastgeleSarkiCal();
-            }
-          }
-        });
-      };
-
-      var tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      document.head.appendChild(tag);
+      sarkiYukle(0, true);
     })();
   </script>
 </body>
