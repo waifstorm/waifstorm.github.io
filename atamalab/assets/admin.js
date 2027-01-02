@@ -75,6 +75,12 @@ const Admin = (() => {
           .adm-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;border:1px solid var(--cizgi);background:var(--arka);font-size:12px;cursor:pointer;user-select:none}
           .adm-chip input{width:auto;margin:0;accent-color:var(--ana)}
           .adm-chip:has(input:checked){border-color:var(--ana);background:rgba(225,29,72,.12)}
+          .adm-oto-sar{position:relative}
+          .adm-oto-liste{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--kart);border:1px solid var(--cizgi);border-radius:10px;max-height:220px;overflow-y:auto;z-index:50;box-shadow:0 12px 30px rgba(0,0,0,.45);display:none}
+          .adm-oto-liste.acik{display:block}
+          .adm-oto-item{padding:8px 12px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid rgba(255,255,255,.04)}
+          .adm-oto-item:hover{background:rgba(225,29,72,.14)}
+          .adm-oto-item b{font-family:'JetBrains Mono',monospace;color:var(--ana)}
           @media(max-width:900px){.adm-kpi{grid-template-columns:repeat(2,1fr)}.adm-form-satir{grid-template-columns:1fr}}
         </style>
         <div id="admKok">
@@ -204,11 +210,16 @@ const Admin = (() => {
     }
 
     const bolumAd = {};
-    for (const b of DB.q('SELECT kod, aciklama FROM nitelik_genel')) {
+    const bolumListe = [];
+    for (const b of DB.q('SELECT kod, duzey, aciklama, ara FROM nitelik_genel')) {
       let ac = String(b.aciklama || '').trim().replace(/\s*(önlisans|ön lisans|lisans|ortaöğretim)\s+program.+$/iu, '');
       let kisa = ac.split(',')[0].trim();
       if (kisa.length > 42) kisa = kisa.slice(0, 40) + '…';
-      bolumAd[String(b.kod)] = kisa || String(b.kod);
+      const kodStr = String(b.kod);
+      bolumAd[kodStr] = kisa || kodStr;
+      if (['2', '3', '4'].includes(kodStr[0]) && !['2001', '3001', '4001'].includes(kodStr)) {
+        bolumListe.push({ kod: kodStr, duzey: String(b.duzey || ''), ad: bolumAd[kodStr], ara: String(b.ara || fold(kodStr + ' ' + ac)) });
+      }
     }
 
     let mailAcikUye = 0;
@@ -450,7 +461,12 @@ const Admin = (() => {
               <div><label>KPSS Puanı</label><input type="number" step="0.01" min="0" max="100" id="duzPuan"></div>
             </div>
             <div class="adm-form-satir">
-              <div><label>Mezuniyet Bölüm Kodları (4 haneli)</label><input type="text" id="duzBolumler" placeholder="Örn: 3249 3003"></div>
+              <div class="adm-oto-sar">
+                <label>Mezuniyet Bölümü Ara & Ekle (İsim veya Kod Yaz)</label>
+                <input type="text" id="duzBolumAra" autocomplete="off" placeholder="Örn: bilgisayar, muhasebe, 3249...">
+                <input type="hidden" id="duzBolumler">
+                <div class="adm-oto-liste" id="duzBolumListe"></div>
+              </div>
               <div><label>Genel Tecrübe (Yıl)</label><input type="number" min="0" max="40" id="duzTecrube" value="0"></div>
             </div>
             <div id="duzBolumTecrubeAlan" style="margin-bottom:12px"></div>
@@ -489,25 +505,69 @@ const Admin = (() => {
     // Kullanıcı düzenleme modal olayları
     const modal = kok.querySelector('#uyeModal');
     let btCache = {};
+    let seciliBolumler = [];
     const modalKapat = () => modal.classList.remove('acik');
     kok.querySelector('#duzKapatBtn')?.addEventListener('click', modalKapat);
     kok.querySelector('#duzIptalBtn')?.addEventListener('click', modalKapat);
     modal?.addEventListener('click', (e) => { if (e.target === modal) modalKapat(); });
 
+    const bolumAraInp = kok.querySelector('#duzBolumAra');
+    const bolumOneriBox = kok.querySelector('#duzBolumListe');
+
     const btCiz = () => {
+      kok.querySelector('#duzBolumler').value = seciliBolumler.join(' ');
       const alan = kok.querySelector('#duzBolumTecrubeAlan');
-      const kodlar = [...new Set((kok.querySelector('#duzBolumler').value.match(/\d{4}/g) || []))];
-      if (!kodlar.length) { alan.innerHTML = ''; return; }
-      alan.innerHTML = '<label>Bölüm Bazlı SGK Tecrübesi (Yıl)</label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px">' +
-        kodlar.map(k => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border:1px solid var(--cizgi);border-radius:9px;background:var(--arka);font-size:12px">
-          <span><b>${k}</b> ${esc(bolumAd[k] || '')}</span>
-          <input type="number" min="0" max="40" data-duz-bt="${k}" value="${btCache[k] || 0}" style="width:64px;padding:4px 6px">
+      if (!seciliBolumler.length) { alan.innerHTML = ''; return; }
+      alan.innerHTML = '<label>Seçili Bölümler & SGK Tecrübesi (Yıl)</label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px">' +
+        seciliBolumler.map(k => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border:1px solid var(--cizgi);border-radius:9px;background:var(--arka);font-size:12px">
+          <span style="flex:1"><b>${k}</b> ${esc(bolumAd[k] || '')}</span>
+          <input type="number" min="0" max="40" data-duz-bt="${k}" value="${btCache[k] || 0}" title="Bu bölümde SGK tecrübe yılı" style="width:56px;padding:4px 6px">
+          <button type="button" data-duz-cikar="${k}" title="Bölümü çıkar" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:14px;padding:0 4px">✕</button>
         </div>`).join('') + '</div>';
       alan.querySelectorAll('[data-duz-bt]').forEach(inp => {
         inp.addEventListener('input', () => { btCache[inp.dataset.duzBt] = parseInt(inp.value || '0', 10) || 0; });
       });
+      alan.querySelectorAll('[data-duz-cikar]').forEach(b => {
+        b.addEventListener('click', () => {
+          seciliBolumler = seciliBolumler.filter(x => x !== b.dataset.duzCikar);
+          btCiz();
+        });
+      });
     };
-    kok.querySelector('#duzBolumler')?.addEventListener('input', btCiz);
+
+    const oneriGoster = () => {
+      const q = fold(bolumAraInp.value || '');
+      if (!q) { bolumOneriBox.classList.remove('acik'); bolumOneriBox.innerHTML = ''; return; }
+      const duzey = kok.querySelector('#duzDuzey').value;
+      const hane = duzey === 'lisans' ? '4' : (duzey === 'ortaogretim' ? '2' : '3');
+      const kelimeler = q.split(' ').filter(Boolean);
+      const eslesen = bolumListe.filter(b => {
+        if (b.kod[0] !== hane) return false;
+        if (seciliBolumler.includes(b.kod)) return false;
+        const hedef = b.kod + ' ' + b.ara;
+        return kelimeler.every(k => hedef.includes(k));
+      }).slice(0, 20);
+      if (!eslesen.length) {
+        bolumOneriBox.innerHTML = '<div class="adm-oto-item" style="color:var(--silik);cursor:default">Seçili düzeyde eşleşen bölüm bulunamadı.</div>';
+        bolumOneriBox.classList.add('acik');
+        return;
+      }
+      bolumOneriBox.innerHTML = eslesen.map(b => `<div class="adm-oto-item" data-oto-kod="${b.kod}"><b>${b.kod}</b><span>${esc(b.ad)}</span></div>`).join('');
+      bolumOneriBox.classList.add('acik');
+      bolumOneriBox.querySelectorAll('[data-oto-kod]').forEach(el => {
+        el.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          const k = el.dataset.otoKod;
+          if (!seciliBolumler.includes(k)) seciliBolumler.push(k);
+          bolumAraInp.value = '';
+          bolumOneriBox.classList.remove('acik');
+          btCiz();
+        });
+      });
+    };
+    bolumAraInp?.addEventListener('input', oneriGoster);
+    bolumAraInp?.addEventListener('focus', oneriGoster);
+    kok.addEventListener('click', (e) => { if (!e.target.closest('.adm-oto-sar')) bolumOneriBox?.classList.remove('acik'); });
 
     kok.querySelectorAll('[data-uye-duz]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -522,7 +582,8 @@ const Admin = (() => {
         kok.querySelector('#duzDuzey').value = u.duzey || 'onlisans';
         kok.querySelector('#duzPuan').value = u.kpss_puan != null ? u.kpss_puan : '';
         kok.querySelector('#duzTecrube').value = u.tecrube_yil || 0;
-        kok.querySelector('#duzBolumler').value = (u.bolumler || []).join(' ');
+        seciliBolumler = [...(u.bolumler || [])];
+        bolumAraInp.value = '';
         kok.querySelector('#duzGuvenlik').value = u.guvenlik || 'yok';
         kok.querySelector('#duzOzelKodlar').value = (u.ozel_kodlar || []).join(' ');
         kok.querySelector('#duzMailBildirim').checked = !!u.mail_bildirim;

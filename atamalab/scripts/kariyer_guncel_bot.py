@@ -17,12 +17,14 @@ import argparse
 import gzip
 import json
 import os
+import random
 import re
 import shutil
 import sqlite3
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -35,6 +37,17 @@ DB_YOL = KOK / "site" / "data" / "kpss.sqlite"
 GZ_YOL = KOK / "atamalab" / "data" / "kpss.sqlite.gz"
 AYAR_YOL = KOK / "bot_ayar.json"
 LOG_YOL = KOK / "bot_son_tarama.json"
+PROXY_YOL = KOK / "tr_proxies.txt"
+
+PROXY_API_URL = (
+    "https://api.proxyscrape.com/v2/"
+    "?request=displayproxies"
+    "&protocol=http"
+    "&timeout=10000"
+    "&country=TR"
+    "&ssl=yes"
+    "&anonymity=all"
+)
 
 # Mevcut yüksek doğruluklu ayrıştırıcıyı kariyer_ekle.py'den al
 sys.path.insert(0, str(KOK))
@@ -93,6 +106,110 @@ ATLA_UNVAN_BOT = (
     "mufettis yardimci",
     "mufettis",
 )
+
+
+class TRProxyYoneticisi:
+    """Sadece Kariyer Kapısı istekleri için otomatik TR HTTPS proxy yöneticisi."""
+
+    def __init__(self, proxy_yol=PROXY_YOL, max_yenileme=3, bekleme_sn=8):
+        self.proxy_yol = Path(proxy_yol)
+        self.max_yenileme = max_yenileme
+        self.bekleme_sn = bekleme_sn
+        self.havuz = self._dosyadan_oku()
+        self.aktif_proxy = None
+
+    def _log(self, msg):
+        print(f"[PROXY] {msg}", file=sys.stderr, flush=True)
+
+    def _dosyadan_oku(self):
+        if not self.proxy_yol.is_file():
+            return []
+        satirlar = [
+            s.strip()
+            for s in self.proxy_yol.read_text(encoding="utf-8").splitlines()
+            if s.strip()
+        ]
+        random.shuffle(satirlar)
+        return satirlar
+
+    def _dosyaya_yaz(self, liste):
+        self.proxy_yol.write_text("\n".join(liste) + ("\n" if liste else ""), encoding="utf-8")
+
+    @staticmethod
+    def _tek_test(proxy):
+        p = {"http": f"http://{proxy}", "https": f"http://{proxy}"}
+        try:
+            r = requests.get("https://httpbin.org/ip", proxies=p, timeout=5)
+            if r.status_code == 200:
+                return proxy
+        except requests.RequestException:
+            pass
+        return None
+
+    def yenile(self):
+        self._log("Yeni TR HTTPS proxyleri aranıyor...")
+        try:
+            r = requests.get(PROXY_API_URL, timeout=10)
+            r.raise_for_status()
+            ham = [s.strip() for s in r.text.splitlines() if s.strip()]
+        except requests.RequestException as e:
+            self._log(f"Proxy listesi çekilemedi: {e}")
+            return []
+
+        if not ham:
+            self._log("API'den TR proxy dönmedi.")
+            return []
+
+        calisan = []
+        with ThreadPoolExecutor(max_workers=20) as ex:
+            for sonuc in ex.map(self._tek_test, ham):
+                if sonuc:
+                    calisan.append(sonuc)
+
+        random.shuffle(calisan)
+        self.havuz = calisan
+        self.aktif_proxy = None
+        if calisan:
+            self._dosyaya_yaz(calisan)
+            self._log(f"{len(calisan)} çalışan TR proxy bulundu ve kaydedildi.")
+        else:
+            self._log("Çalışan TR proxy bulunamadı.")
+        return calisan
+
+    def post(self, session, url, json_data=None, timeout=25):
+        """Verilen session ile isteği sadece TR proxy üzerinden atar; koparsa yeniler."""
+        for yenileme in range(self.max_yenileme + 1):
+            if not self.havuz and not self.aktif_proxy:
+                if yenileme == self.max_yenileme:
+                    break
+                if yenileme > 0:
+                    time.sleep(self.bekleme_sn)
+                self.yenile()
+
+            # Önce son çalışan aktif proxy'yi dene, olmazsa havuzdakileri tüket
+            adaylar = []
+            if self.aktif_proxy:
+                adaylar.append(self.aktif_proxy)
+            adaylar.extend([p for p in self.havuz if p != self.aktif_proxy])
+
+            for proxy in adaylar:
+                p_dict = {"http": f"http://{proxy}", "https": f"http://{proxy}"}
+                try:
+                    resp = session.post(url, json=json_data, proxies=p_dict, timeout=timeout)
+                    if resp.status_code == 200:
+                        self.aktif_proxy = proxy
+                        return resp
+                    self._log(f"{proxy} HTTP {resp.status_code} döndü, değiştiriliyor...")
+                except requests.RequestException as e:
+                    self._log(f"{proxy} hata ({type(e).__name__}), değiştiriliyor...")
+
+                # Çalışmayan proxy'yi havuzdan çıkar
+                if self.aktif_proxy == proxy:
+                    self.aktif_proxy = None
+                if proxy in self.havuz:
+                    self.havuz.remove(proxy)
+
+        raise requests.RequestException("Çalışan TR proxy ile Kariyer Kapısı bağlantısı kurulamadı.")
 
 
 def ayar_oku():
@@ -399,9 +516,13 @@ def tara_ve_ekle(rapor_only=False, sessiz=False, tetikleyen="otomatik", db_yol=D
         "Referer": "https://kariyerkapisi.gov.tr/isealim",
     })
 
-    r = s.post(
+    # Sadece Kariyer Kapısı API istekleri TR proxy üzerinden gider
+    proxy_mgr = TRProxyYoneticisi()
+
+    r = proxy_mgr.post(
+        s,
         API_LISTE,
-        json={"krM_ID": 0, "searchText": "", "il": "0", "ilanTuru": "0"},
+        json_data={"krM_ID": 0, "searchText": "", "il": "0", "ilanTuru": "0"},
         timeout=25,
     )
     r.raise_for_status()
@@ -471,9 +592,9 @@ def tara_ve_ekle(rapor_only=False, sessiz=False, tetikleyen="otomatik", db_yol=D
                 })
             continue
 
-        # Alt pozisyonları çek
+        # Alt pozisyonları çek (TR proxy üzerinden)
         try:
-            dr = s.post(API_DETAY, json={"ilanGuid": guid}, timeout=20)
+            dr = proxy_mgr.post(s, API_DETAY, json_data={"ilanGuid": guid}, timeout=20)
             if dr.status_code != 200:
                 atlanan_sayac["detay_hata"] += 1
                 continue
@@ -613,7 +734,7 @@ def tara_ve_ekle(rapor_only=False, sessiz=False, tetikleyen="otomatik", db_yol=D
         if gz_ok and dbjs_yol:
             dbjs_cache_guncelle(dbjs_yol)
 
-    # Telegram raporu hazırla ve gönder
+    # Telegram raporu hazırla ve gönder (kendi IP'nden)
     tg_sonuc = {"ok": None, "atlandi": True}
     if not rapor_only and not sessiz:
         zaman_str = datetime.now().strftime("%d.%m.%Y %H:%M")

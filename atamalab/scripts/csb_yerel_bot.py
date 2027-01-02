@@ -48,6 +48,7 @@ from kariyer_ekle import (
     nitelik_sozlugu_kur,
 )
 from kariyer_guncel_bot import (
+    TRProxyYoneticisi,
     ayar_oku,
     dbjs_cache_guncelle,
     gz_ac,
@@ -71,6 +72,42 @@ EH_KOD_MAP = {
     "ce": "6511", "d1": "6512", "d1e": "6513", "d": "6514", "f": "6515",
     "g": "6516", "de": "6517",
 }
+
+
+class CSBProxyYoneticisi(TRProxyYoneticisi):
+    """TRProxyYoneticisi üzerine ÇŞB GET istekleri için destek ekler."""
+
+    def get(self, session, url, timeout=20, verify=True):
+        for yenileme in range(self.max_yenileme + 1):
+            if not self.havuz and not self.aktif_proxy:
+                if yenileme == self.max_yenileme:
+                    break
+                if yenileme > 0:
+                    time.sleep(self.bekleme_sn)
+                self.yenile()
+
+            adaylar = []
+            if self.aktif_proxy:
+                adaylar.append(self.aktif_proxy)
+            adaylar.extend([p for p in self.havuz if p != self.aktif_proxy])
+
+            for proxy in adaylar:
+                p_dict = {"http": f"http://{proxy}", "https": f"http://{proxy}"}
+                try:
+                    resp = session.get(url, proxies=p_dict, timeout=timeout, verify=verify)
+                    if resp.status_code in (200, 404):
+                        self.aktif_proxy = proxy
+                        return resp
+                    self._log(f"{proxy} HTTP {resp.status_code} döndü, değiştiriliyor...")
+                except requests.RequestException as e:
+                    self._log(f"{proxy} hata ({type(e).__name__}), değiştiriliyor...")
+
+                if self.aktif_proxy == proxy:
+                    self.aktif_proxy = None
+                if proxy in self.havuz:
+                    self.havuz.remove(proxy)
+
+        raise requests.RequestException("Çalışan TR proxy ile ÇŞB bağlantısı kurulamadı.")
 
 
 def tr_tarih_bul(metin):
@@ -338,11 +375,11 @@ def tablo_ayristir(tablolar, paragraflar, duyuru, sirali, gecerli_kodlar):
     return kadro_satirlari
 
 
-def duyurulari_listele(session, max_sayfa=8):
+def duyurulari_listele(session, proxy_mgr, max_sayfa=8):
     duyurular = []
     gorulen = set()
     for pno in range(1, max_sayfa + 1):
-        r = session.get(f"{BASE_URL}/duyurular/{pno}", timeout=20)
+        r = proxy_mgr.get(session, f"{BASE_URL}/duyurular/{pno}", timeout=20)
         if r.status_code != 200:
             break
         soup = BeautifulSoup(r.text, "html.parser")
@@ -377,8 +414,11 @@ def duyurulari_listele(session, max_sayfa=8):
     return duyurular
 
 
-def ilan_dokumani_bul(session, detay_url):
-    r = session.get(detay_url, timeout=20)
+def ilan_dokumani_bul(session, proxy_mgr, detay_url):
+    try:
+        r = proxy_mgr.get(session, detay_url, timeout=20)
+    except requests.RequestException:
+        return None
     if r.status_code != 200:
         return None
     soup = BeautifulSoup(r.text, "html.parser")
@@ -440,7 +480,10 @@ def tara_ve_ekle(rapor_only=False, sessiz=False, tetikleyen="otomatik", db_yol=D
     s = requests.Session()
     s.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"})
 
-    tum_duyurular = duyurulari_listele(s)
+    # Sadece ÇŞB site ve doküman indirme istekleri TR proxy üzerinden gider
+    proxy_mgr = CSBProxyYoneticisi()
+
+    tum_duyurular = duyurulari_listele(s, proxy_mgr)
     db = sqlite3.connect(db_yol)
     sema_hazirla(db)
     sirali, gecerli_kodlar = nitelik_sozlugu_kur(db)
@@ -467,13 +510,13 @@ def tara_ve_ekle(rapor_only=False, sessiz=False, tetikleyen="otomatik", db_yol=D
             atlanan["zaten_var"] += 1
             continue
 
-        doc_url = ilan_dokumani_bul(s, d["url"])
+        doc_url = ilan_dokumani_bul(s, proxy_mgr, d["url"])
         if not doc_url:
             atlanan["dokuman_yok"] += 1
             continue
 
         try:
-            dr = s.get(doc_url, timeout=25, verify=False)
+            dr = proxy_mgr.get(s, doc_url, timeout=25, verify=False)
             if dr.status_code != 200:
                 atlanan["dokuman_yok"] += 1
                 continue
