@@ -2,8 +2,13 @@ name: AtamaLab · Kariyer Kapısı Güncel İlan Tarama
 
 on:
   schedule:
-    # Her gün gece 01:00 (Türkiye saati UTC+3 = 22:00 UTC)
-    - cron: '0 22 * * *'
+    # Günde 2 kez (yoğunluk filtresine takılmaması için :00 dışı dakikalarda):
+    # 1) Gece 01:17 TR (22:17 UTC)
+    - cron: '17 22 * * *'
+    # 2) Öğlen 13:23 TR (10:23 UTC) — sabah yayımlanan ilanları aynı gün yakalar
+    - cron: '23 10 * * *'
+    # Test: Sabah 05:35 TR (02:35 UTC)
+    - cron: '35 2 * * *'
   workflow_dispatch:
     inputs:
       islem:
