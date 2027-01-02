@@ -7,8 +7,8 @@ on:
     - cron: '17 22 * * *'
     # 2) Öğlen 13:23 TR (10:23 UTC) — sabah yayımlanan ilanları aynı gün yakalar
     - cron: '23 10 * * *'
-    # Test: Sabah 05:35 TR (02:35 UTC)
-    - cron: '35 2 * * *'
+    # Test: Sabah 06:40 TR (03:40 UTC)
+    - cron: '40 3 * * *'
   workflow_dispatch:
     inputs:
       islem:
@@ -123,13 +123,27 @@ jobs:
             fi
             KK_JSON="{}"
             CSB_JSON="{}"
+            HATALAR=""
             if [ "$ISLEM" = "tara" ] || [ "$ISLEM" = "tara_kk" ]; then
-              KK_JSON=$(python "$BOT" --gz-yol "$GZ" --dbjs-yol "$DBJS" --json $EXTRA | tail -n 1)
-              echo "KK: $KK_JSON"
+              if KK_OUT=$(python "$BOT" --gz-yol "$GZ" --dbjs-yol "$DBJS" --json $EXTRA 2>&1); then
+                KK_JSON=$(printf '%s\n' "$KK_OUT" | tail -n 1)
+                echo "KK: $KK_JSON"
+              else
+                echo "KK HATA: $KK_OUT"
+                HATALAR="${HATALAR}• Kariyer Kapısı taraması başarısız (bağlantı zaman aşımı / erişim hatası)\n"
+              fi
             fi
             if ([ "$ISLEM" = "tara" ] || [ "$ISLEM" = "tara_csb" ]) && [ -f "$SDIR/csb_yerel_bot.py" ]; then
-              CSB_JSON=$(python "$SDIR/csb_yerel_bot.py" --gz-yol "$GZ" --dbjs-yol "$DBJS" --json $EXTRA | tail -n 1)
-              echo "CSB: $CSB_JSON"
+              if CSB_OUT=$(python "$SDIR/csb_yerel_bot.py" --gz-yol "$GZ" --dbjs-yol "$DBJS" --json $EXTRA 2>&1); then
+                CSB_JSON=$(printf '%s\n' "$CSB_OUT" | tail -n 1)
+                echo "CSB: $CSB_JSON"
+              else
+                echo "CSB HATA: $CSB_OUT"
+                HATALAR="${HATALAR}• ÇŞB Yerel Yönetimler taraması başarısız (bağlantı zaman aşımı / erişim hatası)\n"
+              fi
+            fi
+            if [ -n "$HATALAR" ] && [ "$IN_TELEGRAM" != "false" ]; then
+              ERR_MSG="$HATALAR" python -c 'import os, requests; tok, cid = os.environ.get("TELEGRAM_BOT_TOKEN",""), os.environ.get("TELEGRAM_CHAT_ID",""); msg = "⚠️ AtamaLab Otomatik Tarama Uyarısı:\n" + os.environ.get("ERR_MSG","").replace("\\n","\n"); requests.post(f"https://api.telegram.org/bot{tok}/sendMessage", json={"chat_id": cid, "text": msg}, timeout=15) if tok and cid else None'
             fi
 
             # Sadece bu taramada yeni eklenen ilanların ID'lerini topla ve uygun kullanıcılara mail at
